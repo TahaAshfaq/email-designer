@@ -108,7 +108,9 @@ const SUGGESTIONS = ["Make it more premium", "Shorten it by half", "Make the CTA
 export function AiPanel({ turns, busy, onSend, selectedLabel }: { turns: ChatTurn[]; busy: boolean; onSend: (t: string) => void; selectedLabel: string | null }) {
   const [v, setV] = useState("");
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => end.current?.scrollIntoView({ behavior: "smooth" }), [turns.length, busy]);
+  useEffect(() => {
+    end.current?.scrollIntoView({ behavior: "smooth" });
+  }, [turns.length, busy]);
   const send = (t: string) => { if (!t.trim() || busy) return; onSend(t.trim()); setV(""); };
   return (
     <div className="flex h-full flex-col">

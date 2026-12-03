@@ -70,7 +70,9 @@ export function Composer({ brand, busy, onGenerate, onTemplate }: { brand: Brand
   const [content, setContent] = useState("");
   const [more, setMore] = useState(false);
   const ta = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => ta.current?.focus(), []);
+  useEffect(() => {
+    ta.current?.focus();
+  }, []);
 
   const submit = () => {
     if (prompt.trim().length < 3 || busy) return;

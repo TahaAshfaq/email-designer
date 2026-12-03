@@ -1,36 +1,45 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AI Email Designer
 
-## Getting Started
+Describe an email in plain words and get a professionally designed, on-brand, fully editable email that works in Gmail, Apple Mail and Outlook.
 
-First, run the development server:
+## Run it
 
 ```bash
+npm install
+cp .env.example .env.local   # then add your ANTHROPIC_API_KEY
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000. Templates and the editor work without a key; AI generation and AI edits need `ANTHROPIC_API_KEY`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## How it works
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```
+prompt ──► Claude (structured output) ──► EmailDoc JSON ──► renderer ──► MJML ──► email-safe HTML
+                ▲                              │
+     chat edits ┘                    visual editor edits
+```
 
-## Learn More
+- **The AI never writes HTML.** It returns an `EmailDoc` (`src/lib/email/schema.ts`): a subject, preheader, theme, and a list of sections chosen from a fixed library (hero, features, CTA, stats, quote, products, event, signature, footer…), each with layout variants.
+- **The renderer owns design quality** (`src/lib/email/render.ts`, `tokens.ts`). Four style presets (minimal, bold, editorial, playful), automatic color contrast, card or full-width layouts, and mobile stacking. MJML compiles it into table-based HTML with inline styles.
+- **Editing** happens on the same document: click any text in the preview to edit it in place; select a section to change its layout, background, spacing and content in the inspector; drag sections to reorder; undo/redo with ⌘Z.
+- **AI edits** (“make it more premium”, “shorten the hero”) send the current document back to Claude, which changes only what's needed. If a section is selected, the edit is scoped to that section.
 
-To learn more about Next.js, take a look at the following resources:
+## Where things live
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Path | What |
+|---|---|
+| `src/lib/email/schema.ts` | Email document + brand schema (Zod) |
+| `src/lib/email/render.ts` | Document → MJML, section designs |
+| `src/lib/email/tokens.ts` | Colors, type scale, presets |
+| `src/lib/email/templates.ts` | Starter templates |
+| `src/lib/ai/prompt.ts` | Design-director system prompt |
+| `src/app/api/generate` | Claude generation + edit endpoint |
+| `src/app/api/render` | Compiles a document to HTML |
+| `src/components/studio/*` | The editor UI |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+`npm run render:templates <dir>` writes every template to HTML files for quick visual checks.
 
-## Deploy on Vercel
+## Not built yet
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Gmail OAuth drafts, accounts and saved emails (everything is in localStorage for now), image upload and AI images, brand import from a URL, pre-send checks.

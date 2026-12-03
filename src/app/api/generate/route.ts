@@ -1,0 +1,109 @@
+import Anthropic from "@anthropic-ai/sdk";
+import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { SYSTEM_PROMPT, editMessage, userMessage } from "@/lib/ai/prompt";
+import { normalizeDoc } from "@/lib/email/defaults";
+import { Brand, EmailDoc } from "@/lib/email/schema";
+
+export const maxDuration = 300;
+
+const MODEL = process.env.CLAUDE_MODEL ?? "claude-opus-5-5";
+const EFFORT = (process.env.CLAUDE_EFFORT ?? "medium") as "low" | "medium" | "high";
+
+const Body = z.discriminatedUnion("mode", [
+  z.object({
+    mode: z.literal("generate"),
+    brand: Brand,
+    input: z.object({
+      prompt: z.string().min(3).max(4000),
+      emailType: z.string().nullable(),
+      audience: z.string().nullable(),
+      tone: z.string().nullable(),
+      content: z.string().max(8000).nullable(),
+    }),
+  }),
+  z.object({
+    mode: z.literal("edit"),
+    brand: Brand,
+    doc: z.unknown(),
+    instruction: z.string().min(2).max(2000),
+    selectedId: z.string().nullable(),
+  }),
+]);
+
+function extractJson(text: string): unknown {
+  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/);
+  const candidate = fenced ? fenced[1]! : text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);
+  return JSON.parse(candidate);
+}
+
+export async function POST(req: Request) {
+  if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) {
+    return NextResponse.json(
+      { error: "The Claude API key isn't set. Add ANTHROPIC_API_KEY to the environment (see README) and restart the server." },
+      { status: 503 },
+    );
+  }
+
+  const parsed = Body.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+  const body = parsed.data;
+  const brand = body.brand;
+
+  const content =
+    body.mode === "generate"
+      ? userMessage(body.input, brand)
+      : editMessage(body.instruction, normalizeDoc(body.doc, brand), brand, body.selectedId);
+
+  const client = new Anthropic();
+  const base = {
+    model: MODEL,
+    max_tokens: 16000,
+    system: [{ type: "text" as const, text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" as const } }],
+    messages: [{ role: "user" as const, content }],
+    // Opt-in server-side fallback: if the model declines, the API retries on a fallback model.
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default" as const,
+  };
+
+  try {
+    let raw: unknown;
+    let stop: string | null = null;
+    try {
+      const res = await client.beta.messages.parse({
+        ...base,
+        output_config: { effort: EFFORT, format: betaZodOutputFormat(EmailDoc) },
+      });
+      stop = res.stop_reason;
+      raw = res.parsed_output;
+    } catch (err) {
+      // Structured output can reject very large schemas; fall back to JSON-in-text.
+      if (!(err instanceof Anthropic.BadRequestError)) throw err;
+      console.warn("Structured output rejected, falling back to text JSON:", err.message);
+      const res = await client.beta.messages.create({
+        ...base,
+        output_config: { effort: EFFORT },
+        messages: [{ role: "user", content: content + "\n\nReply with only the EmailDoc JSON object in a ```json code block." }],
+      });
+      stop = res.stop_reason;
+      const text = res.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
+      raw = extractJson(text);
+    }
+
+    if (stop === "refusal") return NextResponse.json({ error: "Claude declined this request. Try rephrasing it." }, { status: 422 });
+    if (stop === "max_tokens") return NextResponse.json({ error: "The email was too long to finish. Try a shorter brief." }, { status: 422 });
+    if (!raw) return NextResponse.json({ error: "Claude's answer couldn't be read. Please try again." }, { status: 502 });
+
+    const doc = normalizeDoc(raw, brand);
+    if (!doc.sections.length) return NextResponse.json({ error: "Claude returned an empty email. Please try again." }, { status: 502 });
+    return NextResponse.json({ doc });
+  } catch (err) {
+    if (err instanceof Anthropic.AuthenticationError) return NextResponse.json({ error: "The Claude API key was rejected." }, { status: 401 });
+    if (err instanceof Anthropic.RateLimitError) return NextResponse.json({ error: "Rate limited by the Claude API. Wait a moment and retry." }, { status: 429 });
+    if (err instanceof Anthropic.APIError) return NextResponse.json({ error: `Claude API error (${err.status}): ${err.message}` }, { status: 502 });
+    if (err instanceof SyntaxError) return NextResponse.json({ error: "Claude's answer wasn't valid JSON. Please try again." }, { status: 502 });
+    console.error(err);
+    return NextResponse.json({ error: "Something went wrong generating the email." }, { status: 500 });
+  }
+}

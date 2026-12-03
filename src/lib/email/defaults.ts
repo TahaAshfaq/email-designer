@@ -1,0 +1,185 @@
+import {
+  Brand,
+  EmailDoc,
+  SECTION_VARIANTS,
+  Section,
+  Section as SectionSchema,
+  SectionOf,
+  SectionType,
+  Theme,
+} from "./schema";
+
+export function uid(prefix = "s"): string {
+  return `${prefix}_${Math.random().toString(36).slice(2, 9)}`;
+}
+
+export const DEFAULT_THEME: Theme = {
+  preset: "minimal",
+  layout: "card",
+  corners: "soft",
+  buttonShape: "rounded",
+  headingFont: "sans",
+  bodyFont: "sans",
+  primaryColor: null,
+  accentColor: null,
+  canvasColor: null,
+};
+
+export const DEFAULT_BRAND: Brand = {
+  name: "Northwind",
+  logoUrl: null,
+  website: "https://example.com",
+  primaryColor: "#4F46E5",
+  accentColor: "#F59E0B",
+  inkColor: "#0F172A",
+  canvasColor: "#F4F4F5",
+  headingFont: "sans",
+  bodyFont: "sans",
+  voice: "Confident, warm and concise. Plain words, no hype, short sentences.",
+  address: "100 Market Street, San Francisco, CA",
+};
+
+const base = { background: "surface", padding: "normal", align: "left" } as const;
+
+/** A blank, sensible section of each type: used by "Add section" in the editor. */
+export function newSection<T extends SectionType>(type: T, brand: Brand): SectionOf<T> {
+  const id = uid();
+  const link = { label: "Learn more", url: brand.website ?? "https://example.com" };
+  const map: { [K in SectionType]: () => SectionOf<K> } = {
+    header: () => ({ type: "header", variant: "logo-left", id, ...base, padding: "compact", links: [] }),
+    hero: () => ({
+      type: "hero", variant: "centered", id, ...base, align: "center", padding: "spacious",
+      eyebrow: "New", headline: "A headline that says one thing well",
+      subheadline: "One or two sentences that explain why it matters to the reader.",
+      button: { label: "Get started", url: link.url }, secondaryLink: null, imageUrl: null, imageAlt: null,
+    }),
+    text: () => ({
+      type: "text", variant: "default", id, ...base, heading: null,
+      body: "Write your message here. Keep paragraphs short.\n\nA second paragraph adds detail.",
+    }),
+    features: () => ({
+      type: "features", variant: "grid-3", id, ...base, heading: "What's included", intro: null,
+      items: [
+        { icon: "⚡", title: "Fast", body: "Explain the first benefit in a sentence." },
+        { icon: "🔒", title: "Secure", body: "Explain the second benefit in a sentence." },
+        { icon: "✨", title: "Simple", body: "Explain the third benefit in a sentence." },
+      ],
+    }),
+    cta: () => ({
+      type: "cta", variant: "card", id, ...base, align: "center", headline: "Ready to try it?",
+      body: "A short line that removes the last bit of hesitation.", button: { label: "Get started", url: link.url }, note: null,
+    }),
+    image: () => ({ type: "image", variant: "rounded", id, ...base, url: null, alt: "Image", caption: null, link: null }),
+    stats: () => ({
+      type: "stats", variant: "row", id, ...base, align: "center", heading: null,
+      items: [ { value: "2×", label: "faster" }, { value: "98%", label: "satisfaction" }, { value: "10k+", label: "teams" } ],
+    }),
+    quote: () => ({
+      type: "quote", variant: "card", id, ...base, quote: "This changed how our team works.",
+      author: "Alex Rivera", role: "Head of Growth, Acme", avatarUrl: null,
+    }),
+    products: () => ({
+      type: "products", variant: "grid-2", id, ...base, heading: "Picked for you",
+      items: [
+        { imageUrl: null, title: "Product one", description: "Short description.", price: "$49", button: { label: "Shop now", url: link.url } },
+        { imageUrl: null, title: "Product two", description: "Short description.", price: "$79", button: { label: "Shop now", url: link.url } },
+      ],
+    }),
+    event: () => ({
+      type: "event", variant: "ticket", id, ...base, title: "Event name", date: "Thursday, March 12",
+      time: "6:00 – 8:00 PM", location: "Online", description: null, button: { label: "Save your seat", url: link.url },
+    }),
+    divider: () => ({ type: "divider", variant: "line", id, ...base, padding: "compact" }),
+    signature: () => ({
+      type: "signature", variant: "simple", id, ...base, signoff: "Best,", name: "Your Name",
+      title: "Your role", company: brand.name, avatarUrl: null, email: null, phone: null,
+    }),
+    footer: () => ({
+      type: "footer", variant: "centered", id, ...base, align: "center", background: "canvas",
+      companyName: brand.name, address: brand.address, links: [], note: "You're receiving this because you signed up.",
+      unsubscribeLabel: "Unsubscribe",
+    }),
+  };
+  return map[type]() as SectionOf<T>;
+}
+
+// ---------- lenient normalisation (AI output, stored docs) ----------
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
+const str = (v: unknown, d = ""): string => (typeof v === "string" ? v : typeof v === "number" ? String(v) : d);
+const nstr = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v : null);
+const oneOf = <T extends string>(v: unknown, opts: readonly T[], d: T): T =>
+  typeof v === "string" && (opts as readonly string[]).includes(v) ? (v as T) : d;
+const link = (v: unknown): { label: string; url: string } | null =>
+  isObj(v) && str(v.label) ? { label: str(v.label), url: str(v.url, "#") || "#" } : null;
+const links = (v: unknown) => (Array.isArray(v) ? v.map(link).filter((x): x is NonNullable<typeof x> => !!x) : []);
+const arr = (v: unknown): Obj[] => (Array.isArray(v) ? v.filter(isObj) : []);
+
+export function normalizeSection(raw: unknown, brand: Brand): Section | null {
+  if (!isObj(raw)) return null;
+  const type = raw.type as SectionType;
+  if (!(type in SECTION_VARIANTS)) return null;
+  const blank = newSection(type, brand) as Obj;
+  const out: Obj = { ...blank };
+  out.id = nstr(raw.id) ?? uid();
+  out.variant = oneOf(raw.variant, SECTION_VARIANTS[type], blank.variant as string);
+  out.background = oneOf(raw.background, ["surface", "tint", "primary", "dark", "canvas"] as const, blank.background as "surface");
+  out.padding = oneOf(raw.padding, ["compact", "normal", "spacious"] as const, blank.padding as "normal");
+  out.align = oneOf(raw.align, ["left", "center"] as const, blank.align as "left");
+
+  for (const [k, def] of Object.entries(blank)) {
+    if (["id", "type", "variant", "background", "padding", "align"].includes(k)) continue;
+    const v = raw[k];
+    if (k === "links") out[k] = links(v);
+    else if (k === "button" || k === "secondaryLink") out[k] = link(v) ?? (type === "cta" && k === "button" ? def : null);
+    else if (k === "items") {
+      const items = arr(v);
+      if (type === "features") out.items = items.map((i) => ({ icon: nstr(i.icon), title: str(i.title), body: str(i.body) }));
+      else if (type === "stats") out.items = items.map((i) => ({ value: str(i.value), label: str(i.label) }));
+      else if (type === "products")
+        out.items = items.map((i) => ({
+          imageUrl: nstr(i.imageUrl), title: str(i.title), description: nstr(i.description), price: nstr(i.price), button: link(i.button),
+        }));
+    } else if (def === null || (k in raw && v === null && isNullable(type, k))) out[k] = nstr(v);
+    else if (typeof def === "string") out[k] = typeof v === "string" ? v : def;
+  }
+  return out as Section;
+}
+
+export function normalizeDoc(raw: unknown, brand: Brand): EmailDoc {
+  const r = isObj(raw) ? raw : {};
+  const t = isObj(r.theme) ? r.theme : {};
+  const theme: Theme = {
+    preset: oneOf(t.preset, ["minimal", "bold", "editorial", "playful"] as const, DEFAULT_THEME.preset),
+    layout: oneOf(t.layout, ["card", "full"] as const, DEFAULT_THEME.layout),
+    corners: oneOf(t.corners, ["sharp", "soft", "round"] as const, DEFAULT_THEME.corners),
+    buttonShape: oneOf(t.buttonShape, ["pill", "rounded", "square"] as const, DEFAULT_THEME.buttonShape),
+    headingFont: oneOf(t.headingFont, ["sans", "serif", "mono"] as const, brand.headingFont),
+    bodyFont: oneOf(t.bodyFont, ["sans", "serif", "mono"] as const, brand.bodyFont),
+    primaryColor: isHex(t.primaryColor) ? (t.primaryColor as string) : null,
+    accentColor: isHex(t.accentColor) ? (t.accentColor as string) : null,
+    canvasColor: isHex(t.canvasColor) ? (t.canvasColor as string) : null,
+  };
+  const seen = new Set<string>();
+  const sections = arr(r.sections)
+    .map((s) => normalizeSection(s, brand))
+    .filter((s): s is Section => !!s)
+    .map((s) => {
+      if (seen.has(s.id)) s = { ...s, id: uid() };
+      seen.add(s.id);
+      return s;
+    });
+  return { subject: str(r.subject, "Untitled email"), preheader: str(r.preheader), theme, sections };
+}
+
+/** True when the schema allows `null` for this field of this section type. */
+function isNullable(type: SectionType, key: string): boolean {
+  const schema = SectionSchema.options.find((o) => o.shape.type.value === type);
+  const field = schema?.shape[key as keyof typeof schema.shape] as { safeParse?: (v: unknown) => { success: boolean } } | undefined;
+  return !!field?.safeParse?.(null).success;
+}
+
+export function isHex(v: unknown): boolean {
+  return typeof v === "string" && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v);
+}

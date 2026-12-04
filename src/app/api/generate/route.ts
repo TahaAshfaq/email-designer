@@ -1,10 +1,9 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { SYSTEM_PROMPT, editMessage, userMessage } from "@/lib/ai/prompt";
 import { normalizeDoc } from "@/lib/email/defaults";
-import { Brand, EmailDoc } from "@/lib/email/schema";
+import { Brand } from "@/lib/email/schema";
 
 export const maxDuration = 300;
 
@@ -32,6 +31,14 @@ const Body = z.discriminatedUnion("mode", [
     selectedId: z.string().nullable(),
   }),
 ]);
+
+const JSON_REPLY_INSTRUCTION = `
+
+Reply with ONLY the EmailDoc as one JSON object in a \`\`\`json code block, no other text. Shape:
+{"subject": string, "preheader": string,
+ "theme": {"preset", "layout", "corners", "buttonShape", "headingFont", "bodyFont", "primaryColor": null, "accentColor": null, "canvasColor": null},
+ "sections": [{"id", "type", "variant", "background", "padding", "align", ...that type's fields}]}
+Use null for an empty optional field. Links are {"label", "url"}.`;
 
 function extractJson(text: string): unknown {
   const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/);
@@ -69,25 +76,16 @@ export async function POST(req: Request) {
   };
 
   try {
-    let raw: unknown;
-    let stop: string | null = null;
-    try {
-      const res = await client.beta.messages.parse({
-        ...base,
-        output_config: { effort: EFFORT, format: betaZodOutputFormat(EmailDoc) },
-      });
-      stop = res.stop_reason;
-      raw = res.parsed_output;
-    } catch (err) {
-      // Structured output can reject very large schemas; fall back to JSON-in-text.
-      if (!(err instanceof Anthropic.BadRequestError)) throw err;
-      console.warn("Structured output rejected, falling back to text JSON:", err.message);
-      const res = await client.beta.messages.create({
-        ...base,
-        output_config: { effort: EFFORT },
-        messages: [{ role: "user", content: content + "\n\nReply with only the EmailDoc JSON object in a ```json code block." }],
-      });
-      stop = res.stop_reason;
+    // The EmailDoc schema has more optional/union fields than strict structured output allows
+    // (the API caps it at 16), so Claude returns JSON as text and normalizeDoc() validates it.
+    const res = await client.beta.messages.create({
+      ...base,
+      output_config: { effort: EFFORT },
+      messages: [{ role: "user", content: content + JSON_REPLY_INSTRUCTION }],
+    });
+    const stop = res.stop_reason;
+    let raw: unknown = null;
+    if (stop !== "refusal" && stop !== "max_tokens") {
       const text = res.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
       raw = extractJson(text);
     }

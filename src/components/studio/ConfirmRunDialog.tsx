@@ -9,6 +9,8 @@ export interface PendingRun {
   action: string;
   /** The user's request, shown so they can check it before paying for it. */
   detail: string;
+  /** The model that will run, e.g. "Claude Haiku". */
+  model: string | null;
   /** Rough cost of one run, shown to the user. */
   estimate: string;
   run: () => void;
@@ -45,7 +47,7 @@ export function ConfirmRunDialog({ pending, onClose }: { pending: PendingRun; on
           <div className="mt-3 rounded-lg bg-zinc-50 px-3 py-2 text-[12.5px] leading-relaxed text-zinc-700 ring-1 ring-zinc-200">
             <span className="line-clamp-3">“{pending.detail}”</span>
           </div>
-          <p className="mt-3 text-[12px] text-zinc-500">Estimated cost: <span className="font-medium text-zinc-700">{pending.estimate}</span></p>
+          <p className="mt-3 text-[12px] text-zinc-500">{pending.model && <>Model: <span className="font-medium text-zinc-700">{pending.model}</span> · </>}Estimated cost: <span className="font-medium text-zinc-700">{pending.estimate}</span></p>
         </div>
         <div className="flex justify-end gap-2 border-t border-zinc-100 bg-zinc-50/60 px-5 py-3">
           <Button variant="ghost" onClick={onClose}>Cancel</Button>

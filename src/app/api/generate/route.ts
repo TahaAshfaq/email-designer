@@ -9,7 +9,8 @@ import { Brand, EmailDoc } from "@/lib/email/schema";
 export const maxDuration = 300;
 
 const MODEL = process.env.CLAUDE_MODEL ?? "claude-opus-5-5";
-const EFFORT = (process.env.CLAUDE_EFFORT ?? "medium") as "low" | "medium" | "high";
+const SUPPORTS_FALLBACK = /^claude-(opus|fable|sonnet)-5/.test(MODEL);
+const EFFORT =(process.env.CLAUDE_EFFORT ?? "medium") as "low" | "medium" | "high";
 
 const Body = z.discriminatedUnion("mode", [
   z.object({
@@ -63,8 +64,8 @@ export async function POST(req: Request) {
     system: [{ type: "text" as const, text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" as const } }],
     messages: [{ role: "user" as const, content }],
     // Opt-in server-side fallback: if the model declines, the API retries on a fallback model.
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default" as const,
+    // Only some models support it (not Haiku), so it is sent only for those.
+    ...(SUPPORTS_FALLBACK ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
   };
 
   try {
@@ -106,4 +107,21 @@ export async function POST(req: Request) {
     console.error(err);
     return NextResponse.json({ error: "Something went wrong generating the email." }, { status: 500 });
   }
+}
+
+/** Which model runs, and a rough per-call cost, for the confirmation dialog. */
+const ESTIMATES: { match: RegExp; label: string; generate: string; edit: string }[] = [
+  { match: /^claude-haiku/, label: "Claude Haiku", generate: "under $0.01", edit: "under $0.01" },
+  { match: /^claude-sonnet/, label: "Claude Sonnet", generate: "about $0.05–0.08", edit: "about $0.05" },
+  { match: /^claude-opus/, label: "Claude Opus", generate: "about $0.10–0.15", edit: "about $0.10" },
+  { match: /^claude-fable/, label: "Claude Fable", generate: "about $0.20–0.30", edit: "about $0.20" },
+];
+
+export async function GET() {
+  const e = ESTIMATES.find((x) => x.match.test(MODEL));
+  return NextResponse.json({
+    model: MODEL,
+    label: e?.label ?? MODEL,
+    estimate: { generate: e?.generate ?? "varies by model", edit: e?.edit ?? "varies by model" },
+  });
 }

@@ -98,6 +98,10 @@ export function Studio() {
   const [brandOpen, setBrandOpen] = useState(false);
   const [renderTick, setRenderTick] = useState(0);
   const [pendingRun, setPendingRun] = useState<PendingRun | null>(null);
+  const [aiInfo, setAiInfo] = useState<{ label: string; estimate: { generate: string; edit: string } } | null>(null);
+  useEffect(() => {
+    fetch("/api/generate").then((r) => r.json()).then(setAiInfo).catch(() => {});
+  }, []);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const flash = (m: string) => {
@@ -174,7 +178,7 @@ export function Studio() {
   const confirmRun = (p: PendingRun) => setPendingRun(p);
 
   const generate = (input: ComposerInput) =>
-    confirmRun({ action: "Design a new email", detail: input.prompt, estimate: "about $0.10–0.15", run: () => runGenerate(input) });
+    confirmRun({ action: "Design a new email", detail: input.prompt, model: aiInfo?.label ?? null, estimate: aiInfo?.estimate.generate ?? "varies by model", run: () => runGenerate(input) });
 
   const runGenerate = async (input: ComposerInput) => {
     setBusy("generate");
@@ -197,7 +201,8 @@ export function Studio() {
     confirmRun({
       action: scope ? `Change the ${SECTION_LABELS[scope.type].toLowerCase()} section with AI` : "Change the email with AI",
       detail: instruction,
-      estimate: "about $0.10",
+      model: aiInfo?.label ?? null,
+      estimate: aiInfo?.estimate.edit ?? "varies by model",
       run: () => runAiEdit(instruction),
     });
   };

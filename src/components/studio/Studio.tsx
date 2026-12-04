@@ -13,6 +13,7 @@ import { Brand, EmailDoc, Section, SectionType, Theme } from "@/lib/email/schema
 import { Template } from "@/lib/email/templates";
 import { Button, IconButton, MenuItem, Popover, Toast, cx } from "../ui";
 import { BrandDialog } from "./BrandDialog";
+import { ConfirmRunDialog, PendingRun } from "./ConfirmRunDialog";
 import { Canvas, Device } from "./Canvas";
 import { Composer, ComposerInput } from "./Composer";
 import { SectionInspector, ThemeInspector } from "./Inspector";
@@ -96,6 +97,7 @@ export function Studio() {
   const [toast, setToast] = useState<string | null>(null);
   const [brandOpen, setBrandOpen] = useState(false);
   const [renderTick, setRenderTick] = useState(0);
+  const [pendingRun, setPendingRun] = useState<PendingRun | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const flash = (m: string) => {
@@ -168,7 +170,13 @@ export function Studio() {
   }, [undo, redo, selectedId, commit]);
 
   // ---------- AI ----------
-  const generate = async (input: ComposerInput) => {
+  // Every Claude API call goes through here: the user confirms, and it runs exactly once.
+  const confirmRun = (p: PendingRun) => setPendingRun(p);
+
+  const generate = (input: ComposerInput) =>
+    confirmRun({ action: "Design a new email", detail: input.prompt, estimate: "about $0.10–0.15", run: () => runGenerate(input) });
+
+  const runGenerate = async (input: ComposerInput) => {
     setBusy("generate");
     setError(null);
     try {
@@ -183,7 +191,18 @@ export function Studio() {
     }
   };
 
-  const aiEdit = async (instruction: string) => {
+  const aiEdit = (instruction: string) => {
+    if (!doc) return;
+    const scope = selectedId ? doc.sections.find((s) => s.id === selectedId) : null;
+    confirmRun({
+      action: scope ? `Change the ${SECTION_LABELS[scope.type].toLowerCase()} section with AI` : "Change the email with AI",
+      detail: instruction,
+      estimate: "about $0.10",
+      run: () => runAiEdit(instruction),
+    });
+  };
+
+  const runAiEdit = async (instruction: string) => {
     if (!doc) return;
     setBusy("edit");
     setLeftTab("ai");
@@ -397,6 +416,7 @@ export function Studio() {
       {brandOpen && (
         <BrandDialog brand={brand} onClose={() => setBrandOpen(false)} onSave={(b) => { setBrand(b); setBrandOpen(false); flash("Brand saved"); }} />
       )}
+      {pendingRun && <ConfirmRunDialog pending={pendingRun} onClose={() => setPendingRun(null)} />}
       <Toast message={toast} />
     </div>
   );

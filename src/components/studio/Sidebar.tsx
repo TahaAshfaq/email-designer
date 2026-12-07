@@ -1,10 +1,10 @@
 "use client";
 
 import {
-  ArrowUp, BarChart3, CalendarDays, GripVertical, Heading1, ImageIcon, LayoutGrid, LayoutTemplate,
-  Megaphone, Minus, PanelBottom, PenLine, Plus, Quote, ShoppingBag, Sparkles, Type,
+  ArrowDown, ArrowUp, BarChart3, CalendarDays, Copy, GripVertical, Heading1, ImageIcon, LayoutGrid, LayoutTemplate,
+  Megaphone, Minus, MoreHorizontal, PanelBottom, PenLine, Plus, Quote, ShoppingBag, Sparkles, Trash2, Type,
 } from "lucide-react";
-import { ReactNode, useEffect, useRef, useState } from "react";
+import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { SECTION_LABELS, sectionSummary } from "@/lib/editor/ops";
 import { EmailDoc, SectionType } from "@/lib/email/schema";
 import { MenuItem, Popover, cx } from "../ui";
@@ -29,7 +29,7 @@ const ADDABLE: SectionType[] = ["hero", "text", "features", "cta", "image", "sta
 
 export function AddSectionMenu({ onAdd, children }: { onAdd: (t: SectionType) => void; children: (open: () => void) => ReactNode }) {
   return (
-    <Popover width={220} trigger={children}>
+    <Popover width={220} side="top" trigger={children}>
       {(close) => (
         <div className="scrollbar-thin max-h-[360px] overflow-y-auto">
           {ADDABLE.map((t) => (
@@ -43,17 +43,93 @@ export function AddSectionMenu({ onAdd, children }: { onAdd: (t: SectionType) =>
   );
 }
 
+const MENU_W = 184;
+const MENU_H = 172;
+
+/**
+ * The ⋯ menu for one section row. Positioned `fixed` so the outline's scroll box
+ * can't clip it; it opens upward when there isn't room below.
+ */
+function RowMenu({ anchorEl, index, count, onMove, onDuplicate, onDelete, onClose }: {
+  anchorEl: HTMLElement;
+  index: number;
+  count: number;
+  onMove: (dir: -1 | 1) => void;
+  onDuplicate: () => void;
+  onDelete: () => void;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const down = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && !anchorEl.contains(e.target as Node) && onClose();
+    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    // Close only when something that moves the anchor scrolls (the outline list), not the canvas.
+    const scroll = (e: Event) => {
+      const t = e.target;
+      if (t === document || (t instanceof Node && t.contains(anchorEl))) onClose();
+    };
+    document.addEventListener("mousedown", down);
+    document.addEventListener("keydown", key);
+    window.addEventListener("resize", onClose);
+    document.addEventListener("scroll", scroll, true);
+    return () => {
+      document.removeEventListener("mousedown", down);
+      document.removeEventListener("keydown", key);
+      window.removeEventListener("resize", onClose);
+      document.removeEventListener("scroll", scroll, true);
+    };
+  }, [onClose, anchorEl]);
+  const anchor = anchorEl.getBoundingClientRect();
+  const below = anchor.bottom + 4 + MENU_H <= window.innerHeight;
+  const top = below ? anchor.bottom + 4 : anchor.top - 4 - MENU_H;
+  const left = Math.max(8, anchor.right - MENU_W);
+  const item = (label: string, icon: ReactNode, act: () => void, opts: { disabled?: boolean; danger?: boolean } = {}) => (
+    <button
+      role="menuitem"
+      disabled={opts.disabled}
+      onClick={(e) => { e.stopPropagation(); act(); onClose(); }}
+      className={cx(
+        "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors disabled:pointer-events-none disabled:opacity-40",
+        opts.danger ? "text-red-600 hover:bg-red-50" : "text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900",
+      )}
+    >
+      <span className={opts.danger ? "text-red-500" : "text-zinc-400"}>{icon}</span>
+      {label}
+    </button>
+  );
+  return (
+    <div
+      ref={ref}
+      role="menu"
+      style={{ position: "fixed", top, left, width: MENU_W }}
+      onClick={(e) => e.stopPropagation()}
+      className="rise z-[60] rounded-xl border border-zinc-200 bg-white p-1 shadow-[0_12px_32px_-8px_rgba(0,0,0,.18),0_2px_6px_rgba(0,0,0,.05)]"
+    >
+      {item("Move up", <ArrowUp size={15} />, () => onMove(-1), { disabled: index === 0 })}
+      {item("Move down", <ArrowDown size={15} />, () => onMove(1), { disabled: index === count - 1 })}
+      {item("Duplicate", <Copy size={15} />, onDuplicate)}
+      <div className="mx-2 my-1 h-px bg-zinc-100" />
+      {item("Delete", <Trash2 size={15} />, onDelete, { danger: true })}
+    </div>
+  );
+}
+
 export function Outline({
-  doc, selectedId, onSelect, onMoveTo, onAdd,
+  doc, selectedId, onSelect, onMoveTo, onAdd, onMove, onDuplicate, onDelete,
 }: {
   doc: EmailDoc;
   selectedId: string | null;
   onSelect: (id: string) => void;
   onMoveTo: (id: string, index: number) => void;
   onAdd: (t: SectionType) => void;
+  onMove: (id: string, dir: -1 | 1) => void;
+  onDuplicate: (id: string) => void;
+  onDelete: (id: string) => void;
 }) {
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<number | null>(null);
+  const [menu, setMenu] = useState<{ id: string; anchorEl: HTMLElement } | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
   return (
     <div className="flex h-full flex-col">
       <div className="scrollbar-thin flex-1 space-y-0.5 overflow-y-auto p-2">
@@ -81,9 +157,40 @@ export function Outline({
               <div className="text-[12.5px] font-medium text-zinc-800">{SECTION_LABELS[s.type]}</div>
               <div className="truncate text-[11.5px] text-zinc-400">{sectionSummary(s)}</div>
             </div>
+            <button
+              aria-label={`${SECTION_LABELS[s.type]} section actions`}
+              aria-haspopup="menu"
+              aria-expanded={menu?.id === s.id}
+              onClick={(e) => {
+                e.stopPropagation();
+                const anchorEl = e.currentTarget;
+                setMenu((m) => (m?.id === s.id ? null : { id: s.id, anchorEl }));
+              }}
+              className={cx(
+                "flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-zinc-500 transition hover:bg-white hover:text-zinc-900 hover:shadow-sm focus-visible:opacity-100",
+                menu?.id === s.id ? "bg-white text-zinc-900 opacity-100 shadow-sm" : "opacity-0 group-hover:opacity-100",
+              )}
+            >
+              <MoreHorizontal size={15} />
+            </button>
           </div>
         ))}
       </div>
+      {menu && (() => {
+        const i = doc.sections.findIndex((x) => x.id === menu.id);
+        if (i < 0) return null;
+        return (
+          <RowMenu
+            anchorEl={menu.anchorEl}
+            index={i}
+            count={doc.sections.length}
+            onMove={(dir) => onMove(menu.id, dir)}
+            onDuplicate={() => onDuplicate(menu.id)}
+            onDelete={() => onDelete(menu.id)}
+            onClose={closeMenu}
+          />
+        );
+      })()}
       <div className="border-t border-zinc-200/80 p-2">
         <AddSectionMenu onAdd={onAdd}>
           {(open) => (

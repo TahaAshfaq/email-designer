@@ -352,7 +352,16 @@ export function Studio() {
             </div>
             <div className="min-h-0 flex-1">
               {doc && leftTab === "sections" && (
-                <Outline doc={doc} selectedId={selectedId} onSelect={setSelectedId} onAdd={addSection} onMoveTo={(id, i) => commit((d) => moveSectionTo(d, id, i))} />
+                <Outline
+                  doc={doc}
+                  selectedId={selectedId}
+                  onSelect={setSelectedId}
+                  onAdd={addSection}
+                  onMoveTo={(id, i) => commit((d) => moveSectionTo(d, id, i))}
+                  onMove={(id, dir) => commit((d) => moveSection(d, id, dir))}
+                  onDuplicate={(id) => { const r = duplicateSection(doc, id); commit(r.doc); setSelectedId(r.newId); }}
+                  onDelete={(id) => { commit((d) => removeSection(d, id)); if (selectedId === id) setSelectedId(null); }}
+                />
               )}
               {doc && leftTab === "ai" && (
                 <AiPanel turns={turns} busy={busy === "edit"} onSend={aiEdit} selectedLabel={selected ? SECTION_LABELS[selected.type] : null} />
@@ -400,9 +409,6 @@ export function Studio() {
                 focusImage={focusImage}
                 aiBusy={!!busy}
                 onPatch={(patch) => commit((d) => updateSection(d, selected.id, patch as Partial<Section>))}
-                onMove={(dir) => commit((d) => moveSection(d, selected.id, dir))}
-                onDuplicate={() => { const r = duplicateSection(doc, selected.id); commit(r.doc); setSelectedId(r.newId); }}
-                onDelete={() => { commit((d) => removeSection(d, selected.id)); setSelectedId(null); }}
                 onClose={() => setSelectedId(null)}
                 onAi={aiEdit}
               />

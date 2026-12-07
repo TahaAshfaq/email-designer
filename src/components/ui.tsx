@@ -148,7 +148,7 @@ export function CommitInput({
   );
 }
 
-export function Popover({ trigger, children, align = "left", width = 240 }: { trigger: (open: () => void) => ReactNode; children: (close: () => void) => ReactNode; align?: "left" | "right"; width?: number }) {
+export function Popover({ trigger, children, align = "left", side = "bottom", width = 240 }: { trigger: (open: () => void) => ReactNode; children: (close: () => void) => ReactNode; align?: "left" | "right"; side?: "top" | "bottom"; width?: number }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -169,8 +169,9 @@ export function Popover({ trigger, children, align = "left", width = 240 }: { tr
         <div
           style={{ width }}
           className={cx(
-            "rise absolute top-full z-50 mt-1.5 rounded-xl border border-zinc-200 bg-white p-1 shadow-[0_12px_32px_-8px_rgba(0,0,0,.18),0_2px_6px_rgba(0,0,0,.05)]",
+            "rise absolute z-50 rounded-xl border border-zinc-200 bg-white p-1 shadow-[0_12px_32px_-8px_rgba(0,0,0,.18),0_2px_6px_rgba(0,0,0,.05)]",
             align === "right" ? "right-0" : "left-0",
+            side === "top" ? "bottom-full mb-1.5" : "top-full mt-1.5",
           )}
         >
           {children(() => setOpen(false))}

@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  AlignCenter, AlignLeft, ArrowDown, ArrowUp, Copy, ImageIcon, Plus, Sparkles, Trash2, X,
+  AlignCenter, AlignLeft, ArrowUp, ImageIcon, Plus, Sparkles, Trash2, X,
 } from "lucide-react";
 import { ReactNode, useState } from "react";
 import { SECTION_LABELS } from "@/lib/editor/ops";
@@ -248,7 +248,7 @@ const BG_OPTIONS: { key: SectionBackground; label: string }[] = [
 ];
 
 export function SectionInspector({
-  section, doc, brand, index, count, focusImage, onPatch, onMove, onDuplicate, onDelete, onClose, onAi, aiBusy,
+  section, doc, brand, index, count, focusImage, onPatch, onClose, onAi, aiBusy,
 }: {
   section: Section;
   doc: EmailDoc;
@@ -257,9 +257,6 @@ export function SectionInspector({
   count: number;
   focusImage: boolean;
   onPatch: (patch: Record<string, unknown>) => void;
-  onMove: (dir: -1 | 1) => void;
-  onDuplicate: () => void;
-  onDelete: () => void;
   onClose: () => void;
   onAi: (instruction: string) => void;
   aiBusy: boolean;
@@ -275,10 +272,6 @@ export function SectionInspector({
           <div className="text-[13px] font-semibold text-zinc-900">{SECTION_LABELS[section.type]}</div>
           <div className="text-[11.5px] text-zinc-400">Section {index + 1} of {count}</div>
         </div>
-        <IconButton label="Move up" disabled={index === 0} onClick={() => onMove(-1)}><ArrowUp size={15} /></IconButton>
-        <IconButton label="Move down" disabled={index === count - 1} onClick={() => onMove(1)}><ArrowDown size={15} /></IconButton>
-        <IconButton label="Duplicate" onClick={onDuplicate}><Copy size={14} /></IconButton>
-        <IconButton label="Delete section" onClick={onDelete} className="hover:bg-red-50 hover:text-red-600"><Trash2 size={14} /></IconButton>
         <IconButton label="Close" onClick={onClose}><X size={15} /></IconButton>
       </div>
 

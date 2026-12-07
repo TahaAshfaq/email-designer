@@ -32,16 +32,23 @@ async function api<T>(url: string, body: unknown): Promise<T> {
 /** Floating panel look for the nav bar and both sidebars: they hover over the dotted canvas. */
 const PANEL = "rounded-2xl border border-zinc-200/80 bg-white shadow-[0_1px_2px_rgba(0,0,0,.04),0_10px_30px_-12px_rgba(0,0,0,.14)]";
 
+/** Sidebars: rounded at the top, running off the bottom edge of the window. */
+const SIDE_PANEL = "rounded-t-2xl border border-b-0 border-zinc-200/80 bg-white shadow-[0_1px_2px_rgba(0,0,0,.04),0_10px_30px_-12px_rgba(0,0,0,.14)]";
+/** Top of the sidebars: 12px margin + 48px nav bar + 12px gap. */
+const PANEL_TOP = 72;
+/** Room the canvas leaves around the email for the floating nav bar and sidebars. */
+const CANVAS_INSET = { top: PANEL_TOP + 12, left: 12 + 264 + 24, right: 12 + 300 + 24, bottom: 48 };
+
 const STEPS = ["Reading your brief", "Choosing a structure", "Writing the copy", "Applying your brand", "Polishing the details"];
 
-function GeneratingState() {
+function GeneratingState({ inset }: { inset: { top: number; left: number; right: number; bottom: number } }) {
   const [step, setStep] = useState(0);
   useEffect(() => {
     const t = setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 1)), 4500);
     return () => clearInterval(t);
   }, []);
   return (
-    <div className="flex h-full justify-center overflow-hidden px-8 py-7">
+    <div className="flex h-full justify-center overflow-hidden" style={{ paddingTop: inset.top, paddingLeft: inset.left, paddingRight: inset.right, paddingBottom: inset.bottom }}>
       <div className="relative w-[680px] shrink-0">
         <div className="rounded-xl bg-white p-10 shadow-[0_1px_2px_rgba(0,0,0,.06),0_20px_50px_-20px_rgba(0,0,0,.25)] ring-1 ring-zinc-900/5">
           <div className="skeleton mx-auto h-4 w-28 rounded" />
@@ -275,9 +282,9 @@ export function Studio() {
   const editorVisible = !!doc || busy === "generate";
 
   return (
-    <div className={cx("flex h-full flex-col", editorVisible ? "canvas-dots" : "bg-[#fafafa]")}>
+    <div className={cx("relative flex h-full flex-col", editorVisible ? "canvas-dots" : "bg-[#fafafa]")}>
       {/* top bar */}
-      <header className={cx("relative z-40 mx-3 mt-3 flex h-12 shrink-0 items-center gap-2 px-3 backdrop-blur", PANEL, "bg-white/90")}>
+      <header className={cx("z-40 flex h-12 shrink-0 items-center gap-2 px-3 backdrop-blur", editorVisible ? "absolute left-3 right-3 top-3" : "relative mx-3 mt-3", PANEL, "bg-white/90")}>
         <button onClick={() => { if (!doc || confirm("Start a new email? The current one will be cleared.")) { replaceDoc(null); setTurns([]); setSelectedId(null); setError(null); } }}
           className="flex items-center gap-2 rounded-lg px-1.5 py-1 transition hover:bg-zinc-100">
           <span className="flex h-6 w-6 items-center justify-center rounded-md bg-gradient-to-br from-brand-500 to-fuchsia-500 text-white shadow-sm"><Mail size={13} strokeWidth={2.5} /></span>
@@ -328,7 +335,7 @@ export function Studio() {
       </header>
 
       {error && (
-        <div className="mx-3 mt-3 flex items-center justify-between gap-3 rounded-xl border border-red-100 bg-red-50 px-4 py-2 text-[13px] text-red-700 shadow-sm">
+        <div className={cx("z-40 flex items-center justify-between gap-3 rounded-xl border border-red-100 bg-red-50 px-4 py-2 text-[13px] text-red-700 shadow-sm", editorVisible ? "absolute left-1/2 top-[72px] max-w-[560px] -translate-x-1/2" : "mx-3 mt-3")}>
           <span>{error}</span>
           <button onClick={() => setError(null)} className="font-medium underline">Dismiss</button>
         </div>
@@ -339,9 +346,9 @@ export function Studio() {
           <Composer brand={brand} busy={!!busy} onGenerate={generate} onTemplate={onTemplate} />
         </main>
       ) : (
-        <main className="flex min-h-0 flex-1 gap-3 p-3">
+        <main className="absolute inset-0">
           {/* left */}
-          <aside className={cx("flex w-[264px] shrink-0 flex-col overflow-hidden", PANEL)}>
+          <aside className={cx("absolute bottom-0 left-3 z-30 flex w-[264px] flex-col overflow-hidden", SIDE_PANEL)} style={{ top: PANEL_TOP }}>
             <div className="flex gap-1 border-b border-zinc-200/80 p-2">
               {([["ai", <Sparkles key="s" size={13} />, "AI"], ["sections", <Layers key="l" size={13} />, "Sections"]] as const).map(([k, icon, label]) => (
                 <button key={k} onClick={() => setLeftTab(k)}
@@ -371,11 +378,13 @@ export function Studio() {
           </aside>
 
           {/* canvas */}
-          <section className="relative min-w-0 flex-1">
+          {/* The canvas fills the whole window; the panels float over it and the email scrolls underneath them. */}
+          <section className="absolute inset-0 z-0">
             {busy === "generate" ? (
-              <GeneratingState />
+              <GeneratingState inset={CANVAS_INSET} />
             ) : (
               <Canvas
+                inset={CANVAS_INSET}
                 html={html}
                 device={device}
                 selectedId={selectedId}
@@ -390,7 +399,7 @@ export function Studio() {
           </section>
 
           {/* right */}
-          <aside className={cx("w-[300px] shrink-0 overflow-hidden", PANEL)}>
+          <aside className={cx("absolute bottom-0 right-3 z-30 w-[300px] overflow-hidden", SIDE_PANEL)} style={{ top: PANEL_TOP }}>
             {doc && selected ? (
               <SectionInspector
                 key={selected.id}

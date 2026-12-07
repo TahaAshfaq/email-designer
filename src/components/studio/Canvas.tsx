@@ -11,6 +11,7 @@ export type Device = "desktop" | "mobile";
  * the canvas itself scrolls.
  */
 export function Canvas({
+  inset,
   html,
   device,
   selectedId,
@@ -21,6 +22,7 @@ export function Canvas({
   onRerender,
   busy,
 }: {
+  inset: { top: number; left: number; right: number; bottom: number };
   html: string | null;
   device: Device;
   selectedId: string | null;
@@ -70,7 +72,8 @@ export function Canvas({
       else if (d.aed === "rerender") handlers.current.onRerender();
       else if (d.aed === "scrollTo" && typeof d.top === "number" && scroller.current) {
         const frameTop = frames[active]!.current?.offsetTop ?? 0;
-        scroller.current.scrollTo({ top: Math.max(0, frameTop + d.top - 80), behavior: "smooth" });
+        // The frame sits inset.top below the scroll top, so this lands the section just under the nav bar.
+        scroller.current.scrollTo({ top: Math.max(0, frameTop + d.top - 16), behavior: "smooth" });
       }
     };
     window.addEventListener("message", onMsg);
@@ -99,9 +102,9 @@ export function Canvas({
       data-canvas-bg
       // Clicking the empty canvas around the email clears the selection.
       onMouseDown={(e) => { if ((e.target as HTMLElement).hasAttribute("data-canvas-bg")) handlers.current.onSelect(null); }}
-      className="scrollbar-thin relative h-full overflow-auto rounded-2xl"
+      className="scrollbar-thin relative h-full overflow-auto"
     >
-      <div data-canvas-bg className="flex min-h-full justify-center px-8 py-7">
+      <div data-canvas-bg className="flex min-h-full justify-center" style={{ paddingTop: inset.top, paddingLeft: inset.left, paddingRight: inset.right, paddingBottom: inset.bottom }}>
         <div
           className={cx(
             "relative shrink-0 overflow-hidden bg-white transition-[width] duration-300 ease-out",

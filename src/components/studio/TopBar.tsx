@@ -56,7 +56,7 @@ export function TopBar({
     >
       {/* left: logo · project name · branding */}
       <button onClick={onNew} aria-label="Emolu: start a new email" className="flex shrink-0 items-center rounded-lg px-1 transition hover:opacity-80">
-        <img src="/brand/emolu-logo.svg" alt="Emolu" width={64} height={26} className="h-[26px] w-auto" />
+        <img src="/brand/emolu-logo.svg" alt="Emolu" width={93} height={38} className="h-[38px] w-auto" />
       </button>
       <span className="h-5 w-px shrink-0 bg-zinc-200" aria-hidden="true" />
       {hasDoc && <ProjectName value={projectName} onRename={onRename} />}

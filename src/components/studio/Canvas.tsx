@@ -99,9 +99,9 @@ export function Canvas({
       data-canvas-bg
       // Clicking the empty canvas around the email clears the selection.
       onMouseDown={(e) => { if ((e.target as HTMLElement).hasAttribute("data-canvas-bg")) handlers.current.onSelect(null); }}
-      className="canvas-dots scrollbar-thin relative h-full overflow-auto"
+      className="scrollbar-thin relative h-full overflow-auto rounded-2xl"
     >
-      <div data-canvas-bg className="flex min-h-full justify-center px-8 py-10">
+      <div data-canvas-bg className="flex min-h-full justify-center px-8 py-7">
         <div
           className={cx(
             "relative shrink-0 overflow-hidden bg-white transition-[width] duration-300 ease-out",

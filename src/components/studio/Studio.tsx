@@ -29,6 +29,9 @@ async function api<T>(url: string, body: unknown): Promise<T> {
   return json as T;
 }
 
+/** Floating panel look for the nav bar and both sidebars: they hover over the dotted canvas. */
+const PANEL = "rounded-2xl border border-zinc-200/80 bg-white shadow-[0_1px_2px_rgba(0,0,0,.04),0_10px_30px_-12px_rgba(0,0,0,.14)]";
+
 const STEPS = ["Reading your brief", "Choosing a structure", "Writing the copy", "Applying your brand", "Polishing the details"];
 
 function GeneratingState() {
@@ -38,7 +41,7 @@ function GeneratingState() {
     return () => clearInterval(t);
   }, []);
   return (
-    <div className="canvas-dots flex h-full justify-center overflow-hidden px-8 py-10">
+    <div className="flex h-full justify-center overflow-hidden px-8 py-7">
       <div className="relative w-[680px] shrink-0">
         <div className="rounded-xl bg-white p-10 shadow-[0_1px_2px_rgba(0,0,0,.06),0_20px_50px_-20px_rgba(0,0,0,.25)] ring-1 ring-zinc-900/5">
           <div className="skeleton mx-auto h-4 w-28 rounded" />
@@ -272,9 +275,9 @@ export function Studio() {
   const editorVisible = !!doc || busy === "generate";
 
   return (
-    <div className="flex h-full flex-col">
+    <div className={cx("flex h-full flex-col", editorVisible ? "canvas-dots" : "bg-[#fafafa]")}>
       {/* top bar */}
-      <header className="relative z-40 flex h-12 shrink-0 items-center gap-2 border-b border-zinc-200/80 bg-white/90 px-3 backdrop-blur">
+      <header className={cx("relative z-40 mx-3 mt-3 flex h-12 shrink-0 items-center gap-2 px-3 backdrop-blur", PANEL, "bg-white/90")}>
         <button onClick={() => { if (!doc || confirm("Start a new email? The current one will be cleared.")) { replaceDoc(null); setTurns([]); setSelectedId(null); setError(null); } }}
           className="flex items-center gap-2 rounded-lg px-1.5 py-1 transition hover:bg-zinc-100">
           <span className="flex h-6 w-6 items-center justify-center rounded-md bg-gradient-to-br from-brand-500 to-fuchsia-500 text-white shadow-sm"><Mail size={13} strokeWidth={2.5} /></span>
@@ -325,7 +328,7 @@ export function Studio() {
       </header>
 
       {error && (
-        <div className="flex items-center justify-between gap-3 border-b border-red-100 bg-red-50 px-4 py-2 text-[13px] text-red-700">
+        <div className="mx-3 mt-3 flex items-center justify-between gap-3 rounded-xl border border-red-100 bg-red-50 px-4 py-2 text-[13px] text-red-700 shadow-sm">
           <span>{error}</span>
           <button onClick={() => setError(null)} className="font-medium underline">Dismiss</button>
         </div>
@@ -336,9 +339,9 @@ export function Studio() {
           <Composer brand={brand} busy={!!busy} onGenerate={generate} onTemplate={onTemplate} />
         </main>
       ) : (
-        <main className="flex min-h-0 flex-1">
+        <main className="flex min-h-0 flex-1 gap-3 p-3">
           {/* left */}
-          <aside className="flex w-[264px] shrink-0 flex-col border-r border-zinc-200/80 bg-zinc-50/70">
+          <aside className={cx("flex w-[264px] shrink-0 flex-col overflow-hidden", PANEL)}>
             <div className="flex gap-1 border-b border-zinc-200/80 p-2">
               {([["ai", <Sparkles key="s" size={13} />, "AI"], ["sections", <Layers key="l" size={13} />, "Sections"]] as const).map(([k, icon, label]) => (
                 <button key={k} onClick={() => setLeftTab(k)}
@@ -396,7 +399,7 @@ export function Studio() {
           </section>
 
           {/* right */}
-          <aside className="w-[300px] shrink-0 border-l border-zinc-200/80 bg-white">
+          <aside className={cx("w-[300px] shrink-0 overflow-hidden", PANEL)}>
             {doc && selected ? (
               <SectionInspector
                 key={selected.id}

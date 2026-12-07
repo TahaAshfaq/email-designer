@@ -37,6 +37,22 @@ body { font-family: var(--font-sans); font-feature-settings: "cv11", "ss01"; }
 .glow { animation: glow 1.6s ease-in-out infinite; }
 
 /* Copy for Gmail / Export pill: press and the "copied" tick */
+/* A gradient border drawn as a real border: the fill paints the padding box and the
+   gradient the border box, so the ring is the same width all the way round the curve. */
+.pill-copy {
+  border: 2px solid transparent;
+  border-right-width: 1px;
+  background:
+    radial-gradient(ellipse at center, #FFF6FE 0%, #FFD3FC 100%) padding-box,
+    linear-gradient(90deg, #F555EA 0%, #FFC8FC 50%, #F555EA 100%) border-box;
+}
+.pill-export {
+  border: 2px solid transparent;
+  border-left-width: 1px;
+  background:
+    radial-gradient(ellipse at center, #F5FAFF 0%, #CDE4FF 100%) padding-box,
+    linear-gradient(90deg, #557DF5 0%, #C8E3FF 50%, #0D72C5 100%) border-box;
+}
 .pill-press { transition: transform .15s cubic-bezier(.2,.7,.2,1), filter .15s ease; }
 .pill-press:hover { filter: brightness(1.03) saturate(1.05); }
 .pill-press:active { transform: scale(.96); filter: brightness(.97); }

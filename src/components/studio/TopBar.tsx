@@ -107,13 +107,13 @@ export function TopBar({
       {/* right: Copy for Gmail | Export — one pill split in two, each half with its own gradient edge */}
       {hasDoc && (
         <div className="flex shrink-0 items-stretch">
-          {/* Each half draws 2px on its outer edges and 1px at the seam, so every edge reads as 2px. */}
+          {/* Real borders painted with the gradient (see .pill-copy / .pill-export): 2px outside, 1px + 1px at the seam. */}
           <button
             onClick={copy}
             aria-live="polite"
-            className="pill-press rounded-l-full bg-[linear-gradient(90deg,#F555EA_0%,#FFC8FC_50%,#F555EA_100%)] py-[2px] pl-[2px] pr-px"
+            className="pill-press pill-copy rounded-l-full"
           >
-            <span className="grid h-[28px] place-items-center rounded-l-full bg-[radial-gradient(ellipse_at_center,#FFF6FE_0%,#FFD3FC_100%)] pl-3.5 pr-3.5 text-[13px] text-zinc-900">
+            <span className="grid h-[28px] place-items-center pl-3.5 pr-3.5 text-[13px] text-zinc-900">
               {/* Both labels share one grid cell so the button keeps its width while they swap. */}
               <span className={cx("col-start-1 row-start-1 flex items-center gap-1 transition duration-200", copied ? "scale-90 opacity-0" : "opacity-100")}>
                 Copy for
@@ -135,9 +135,9 @@ export function TopBar({
             <button
               onClick={open}
               aria-expanded={isOpen}
-              className="pill-press h-full rounded-r-full bg-[linear-gradient(90deg,#557DF5_0%,#C8E3FF_50%,#0D72C5_100%)] py-[2px] pl-px pr-[2px]"
+              className="pill-press pill-export h-full rounded-r-full"
             >
-              <span className="flex h-[28px] items-center gap-1 rounded-r-full bg-[radial-gradient(ellipse_at_center,#F5FAFF_0%,#CDE4FF_100%)] pl-3 pr-2.5 text-[13px] text-zinc-900">
+              <span className="flex h-[28px] items-center gap-1 pl-3 pr-2.5 text-[13px] text-zinc-900">
                 Export <ChevronDown size={14} className={cx("transition-transform duration-200 ease-out", isOpen && "rotate-180")} />
               </span>
             </button>

@@ -33,8 +33,8 @@ async function api<T>(url: string, body: unknown): Promise<T> {
 
 /** Sidebars: rounded at the top, running off the bottom edge of the window. */
 const SIDE_PANEL = "rounded-t-2xl border border-b-0 border-zinc-200/80 bg-white shadow-[0_1px_2px_rgba(0,0,0,.04),0_10px_30px_-12px_rgba(0,0,0,.14)]";
-/** Top of the sidebars: 12px margin + 60px nav bar + 12px gap. */
-const PANEL_TOP = 84;
+/** Top of the sidebars: 12px margin + 48px nav bar + 12px gap. */
+const PANEL_TOP = 72;
 /** Room the canvas leaves around the email for the floating nav bar and sidebars. */
 const CANVAS_INSET = { top: PANEL_TOP + 12, left: 12 + 264 + 24, right: 12 + 300 + 24, bottom: 48 };
 

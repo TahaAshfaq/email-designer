@@ -1,0 +1,128 @@
+"use client";
+
+/* eslint-disable @next/next/no-img-element -- small static SVG icons from /public */
+import { ChevronDown, Code2, Download, Monitor, Smartphone } from "lucide-react";
+import { useState } from "react";
+import { MenuItem, Popover, cx } from "../ui";
+import type { Device } from "./Canvas";
+
+/** Editable project name: looks like quiet text until hovered or focused. */
+function ProjectName({ value, onRename }: { value: string; onRename: (v: string) => void }) {
+  const [v, setV] = useState(value);
+  const [prev, setPrev] = useState(value);
+  if (prev !== value) {
+    setPrev(value);
+    setV(value);
+  }
+  return (
+    <input
+      aria-label="Project name"
+      value={v}
+      placeholder="Project name"
+      onChange={(e) => setV(e.target.value)}
+      onBlur={() => v.trim() !== value && onRename(v.trim())}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+        if (e.key === "Escape") { setV(value); (e.target as HTMLInputElement).blur(); }
+      }}
+      style={{ width: `${Math.min(Math.max((v || "Project name").length, 6), 32) + 1}ch` }}
+      className="h-9 rounded-lg bg-transparent px-2 text-[15px] text-zinc-500 placeholder:text-zinc-400 transition hover:bg-zinc-100/80 focus:bg-white focus:text-zinc-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+    />
+  );
+}
+
+export function TopBar({
+  className, hasDoc, device, onDevice, projectName, onRename, onNew, onBranding, onCopyGmail, onCopyHtml, onDownload,
+}: {
+  className?: string;
+  hasDoc: boolean;
+  device: Device;
+  onDevice: (d: Device) => void;
+  projectName: string;
+  onRename: (name: string) => void;
+  onNew: () => void;
+  onBranding: () => void;
+  onCopyGmail: () => void;
+  onCopyHtml: () => void;
+  onDownload: () => void;
+}) {
+  return (
+    <header
+      style={{ fontFamily: "var(--font-poppins), var(--font-inter), system-ui, sans-serif" }}
+      className={cx(
+        "z-40 flex h-[60px] shrink-0 items-center gap-3 rounded-2xl border border-zinc-200/80 bg-white px-3 shadow-[0_1px_2px_rgba(0,0,0,.04),0_10px_30px_-12px_rgba(0,0,0,.12)]",
+        className,
+      )}
+    >
+      {/* left: logo · project name · branding */}
+      <button onClick={onNew} aria-label="Emolu: start a new email" className="flex shrink-0 items-center rounded-lg px-1 transition hover:opacity-80">
+        <img src="/brand/emolu-logo.svg" alt="Emolu" width={86} height={35} className="h-[35px] w-auto" />
+      </button>
+      <span className="h-7 w-px shrink-0 bg-zinc-200" aria-hidden="true" />
+      {hasDoc && <ProjectName value={projectName} onRename={onRename} />}
+      <button
+        onClick={onBranding}
+        className="flex h-10 shrink-0 items-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3 text-[15px] text-zinc-800 transition hover:border-zinc-300 hover:bg-white"
+      >
+        <img src="/brand/branding-icon.svg" alt="" width={22} height={22} className="h-[22px] w-[22px]" />
+        Branding
+      </button>
+
+      <div className="flex-1" />
+
+      {/* centre: device toggle */}
+      {hasDoc && (
+        <div className="absolute left-1/2 hidden -translate-x-1/2 md:block">
+          <div className="flex rounded-xl bg-zinc-100 p-1">
+            {(["desktop", "mobile"] as const).map((d) => (
+              <button
+                key={d}
+                onClick={() => onDevice(d)}
+                aria-pressed={device === d}
+                className={cx(
+                  "flex h-9 items-center gap-2 rounded-lg px-3 text-[15px] transition",
+                  device === d ? "bg-white font-semibold text-zinc-900 shadow-[0_1px_2px_rgba(0,0,0,.08)]" : "font-medium text-zinc-500 hover:text-zinc-800",
+                )}
+              >
+                {d === "desktop" ? <Monitor size={16} /> : <Smartphone size={16} />} {d === "desktop" ? "Desktop" : "Mobile"}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* right: Copy for Gmail | Export — one pill split in two, each half with its own gradient edge */}
+      {hasDoc && (
+        <div className="flex shrink-0 items-stretch">
+          <button
+            onClick={onCopyGmail}
+            className="rounded-l-full bg-[linear-gradient(90deg,#F555EA,#FF9BF8)] p-[2px] pr-0 transition hover:brightness-[1.03] active:brightness-95"
+          >
+            <span className="flex h-[42px] items-center gap-1 rounded-l-full bg-[linear-gradient(90deg,#FFE6FD,#FFF4FE)] pl-6 pr-6 text-[15px] text-zinc-900">
+              Copy for
+              <img src="/brand/gmail.svg" alt="" width={20} height={15} className="ml-0.5 h-[15px] w-5" />
+              Gmail
+            </span>
+          </button>
+          <Popover align="right" width={220} trigger={(open) => (
+            <button
+              onClick={open}
+              className="h-full rounded-r-full bg-[linear-gradient(90deg,#2F6FE4,#5C9BF5)] p-[2px] transition hover:brightness-[1.03] active:brightness-95"
+            >
+              <span className="flex h-[42px] items-center gap-1 rounded-r-full bg-[linear-gradient(90deg,#E4EEFF,#F1F6FF)] pl-6 pr-5 text-[15px] text-zinc-900">
+                Export <ChevronDown size={15} />
+              </span>
+            </button>
+          )}>
+            {(close) => (
+              <>
+                <MenuItem icon={<Code2 size={15} />} onClick={() => { close(); onCopyHtml(); }}>Copy HTML</MenuItem>
+                <MenuItem icon={<Download size={15} />} onClick={() => { close(); onDownload(); }}>Download .html</MenuItem>
+              </>
+            )}
+          </Popover>
+        </div>
+      )}
+    </header>
+  );
+}

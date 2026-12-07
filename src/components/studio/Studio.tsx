@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Check, ChevronDown, Code2, Download, Layers, Mail, Monitor, Redo2, Smartphone, Sparkles, Undo2,
+  Check, Layers, Sparkles,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -11,8 +11,9 @@ import { injectPreview } from "@/lib/editor/previewScript";
 import { DEFAULT_BRAND, newSection, normalizeDoc } from "@/lib/email/defaults";
 import { Brand, EmailDoc, Section, SectionType, Theme } from "@/lib/email/schema";
 import { Template } from "@/lib/email/templates";
-import { Button, IconButton, MenuItem, Popover, Toast, cx } from "../ui";
+import { Toast, cx } from "../ui";
 import { BrandDialog } from "./BrandDialog";
+import { TopBar } from "./TopBar";
 import { ConfirmRunDialog, PendingRun } from "./ConfirmRunDialog";
 import { Canvas, Device } from "./Canvas";
 import { Composer, ComposerInput } from "./Composer";
@@ -21,6 +22,7 @@ import { AiPanel, ChatTurn, Outline } from "./Sidebar";
 
 const LS_BRAND = "aed.brand.v1";
 const LS_DOC = "aed.doc.v1";
+const LS_NAME = "aed.name.v1";
 
 async function api<T>(url: string, body: unknown): Promise<T> {
   const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -29,13 +31,10 @@ async function api<T>(url: string, body: unknown): Promise<T> {
   return json as T;
 }
 
-/** Floating panel look for the nav bar and both sidebars: they hover over the dotted canvas. */
-const PANEL = "rounded-2xl border border-zinc-200/80 bg-white shadow-[0_1px_2px_rgba(0,0,0,.04),0_10px_30px_-12px_rgba(0,0,0,.14)]";
-
 /** Sidebars: rounded at the top, running off the bottom edge of the window. */
 const SIDE_PANEL = "rounded-t-2xl border border-b-0 border-zinc-200/80 bg-white shadow-[0_1px_2px_rgba(0,0,0,.04),0_10px_30px_-12px_rgba(0,0,0,.14)]";
-/** Top of the sidebars: 12px margin + 48px nav bar + 12px gap. */
-const PANEL_TOP = 72;
+/** Top of the sidebars: 12px margin + 60px nav bar + 12px gap. */
+const PANEL_TOP = 84;
 /** Room the canvas leaves around the email for the floating nav bar and sidebars. */
 const CANVAS_INSET = { top: PANEL_TOP + 12, left: 12 + 264 + 24, right: 12 + 300 + 24, bottom: 48 };
 
@@ -107,6 +106,7 @@ export function Studio() {
   const [brandOpen, setBrandOpen] = useState(false);
   const [renderTick, setRenderTick] = useState(0);
   const [pendingRun, setPendingRun] = useState<PendingRun | null>(null);
+  const [projectName, setProjectName] = useState("");
   const [aiInfo, setAiInfo] = useState<{ label: string; estimate: { generate: string; edit: string } } | null>(null);
   useEffect(() => {
     fetch("/api/generate").then((r) => r.json()).then(setAiInfo).catch(() => {});
@@ -125,12 +125,14 @@ export function Studio() {
       const b = localStorage.getItem(LS_BRAND);
       const parsedBrand = b ? { ...DEFAULT_BRAND, ...JSON.parse(b) } : DEFAULT_BRAND;
       setBrand(parsedBrand);
+      setProjectName(localStorage.getItem(LS_NAME) ?? "");
       const d = localStorage.getItem(LS_DOC);
       if (d) setHist({ past: [], present: normalizeDoc(JSON.parse(d), parsedBrand), future: [] });
     } catch {}
     setHydrated(true);
   }, []);
   useEffect(() => { if (hydrated) localStorage.setItem(LS_BRAND, JSON.stringify(brand)); }, [brand, hydrated]);
+  useEffect(() => { if (hydrated) localStorage.setItem(LS_NAME, projectName); }, [projectName, hydrated]);
   useEffect(() => {
     if (!hydrated) return;
     if (doc) localStorage.setItem(LS_DOC, JSON.stringify(doc));
@@ -195,6 +197,7 @@ export function Studio() {
     try {
       const r = await api<{ doc: EmailDoc }>("/api/generate", { mode: "generate", brand, input });
       replaceDoc(r.doc);
+      setProjectName(r.doc.subject);
       setSelectedId(null);
       setTurns([{ role: "user", text: input.prompt }, { role: "ai", text: `Designed “${r.doc.subject}” with ${r.doc.sections.length} sections. Click anything to edit it, or tell me what to change.` }]);
     } catch (e) {
@@ -272,6 +275,7 @@ export function Studio() {
   };
 
   const onTemplate = (t: Template) => {
+    setProjectName(t.name);
     replaceDoc(t.build(brand));
     setSelectedId(null);
     setTurns([]);
@@ -284,55 +288,19 @@ export function Studio() {
   return (
     <div className={cx("relative flex h-full flex-col", editorVisible ? "canvas-dots" : "bg-[#fafafa]")}>
       {/* top bar */}
-      <header className={cx("z-40 flex h-12 shrink-0 items-center gap-2 px-3 backdrop-blur", editorVisible ? "absolute left-3 right-3 top-3" : "relative mx-3 mt-3", PANEL, "bg-white/90")}>
-        <button onClick={() => { if (!doc || confirm("Start a new email? The current one will be cleared.")) { replaceDoc(null); setTurns([]); setSelectedId(null); setError(null); } }}
-          className="flex items-center gap-2 rounded-lg px-1.5 py-1 transition hover:bg-zinc-100">
-          <span className="flex h-6 w-6 items-center justify-center rounded-md bg-gradient-to-br from-brand-500 to-fuchsia-500 text-white shadow-sm"><Mail size={13} strokeWidth={2.5} /></span>
-          <span className="text-[13.5px] font-semibold tracking-[-0.01em] text-zinc-900">Email Designer</span>
-        </button>
-        {doc && (
-          <>
-            <span className="text-zinc-300">/</span>
-            <span className="max-w-[360px] truncate text-[13px] text-zinc-600" title={doc.subject}>{doc.subject}</span>
-          </>
-        )}
-        <div className="flex-1" />
-        {doc && (
-          <>
-            <div className="absolute left-1/2 hidden -translate-x-1/2 md:block">
-              <div className="flex rounded-lg bg-zinc-100 p-0.5">
-                {(["desktop", "mobile"] as const).map((d) => (
-                  <button key={d} onClick={() => setDevice(d)}
-                    className={cx("flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[12.5px] font-medium transition",
-                      device === d ? "bg-white text-zinc-900 shadow-[0_1px_2px_rgba(0,0,0,.08)]" : "text-zinc-500 hover:text-zinc-800")}>
-                    {d === "desktop" ? <Monitor size={13} /> : <Smartphone size={13} />} {d === "desktop" ? "Desktop" : "Mobile"}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <IconButton label="Undo (⌘Z)" onClick={undo} disabled={!hist.past.length}><Undo2 size={15} /></IconButton>
-            <IconButton label="Redo (⇧⌘Z)" onClick={redo} disabled={!hist.future.length}><Redo2 size={15} /></IconButton>
-            <div className="mx-1 h-5 w-px bg-zinc-200" />
-          </>
-        )}
-        <Button variant="ghost" onClick={() => setBrandOpen(true)}>
-          <span className="h-3.5 w-3.5 rounded-full ring-1 ring-black/10" style={{ background: brand.primaryColor }} /> {brand.name}
-        </Button>
-        {doc && (
-          <Popover align="right" width={260} trigger={(open) => (
-            <Button variant="primary" onClick={open}>Export <ChevronDown size={14} /></Button>
-          )}>
-            {(close) => (
-              <>
-                <MenuItem icon={<Mail size={15} />} onClick={() => { close(); copyForGmail().catch(() => flash("Couldn’t access the clipboard")); }}>Copy for Gmail</MenuItem>
-                <MenuItem icon={<Code2 size={15} />} onClick={() => { close(); copyHtml().catch(() => flash("Couldn’t access the clipboard")); }}>Copy HTML</MenuItem>
-                <MenuItem icon={<Download size={15} />} onClick={() => { close(); download(); }}>Download .html</MenuItem>
-                <div className="mx-2.5 my-1 border-t border-zinc-100 pt-1.5 text-[11px] leading-snug text-zinc-400">Gmail drafts with one click are coming next.</div>
-              </>
-            )}
-          </Popover>
-        )}
-      </header>
+      <TopBar
+        className={editorVisible ? "absolute left-3 right-3 top-3" : "relative mx-3 mt-3"}
+        hasDoc={!!doc}
+        device={device}
+        onDevice={setDevice}
+        projectName={projectName}
+        onRename={setProjectName}
+        onNew={() => { if (!doc || confirm("Start a new email? The current one will be cleared.")) { replaceDoc(null); setTurns([]); setSelectedId(null); setError(null); setProjectName(""); } }}
+        onBranding={() => setBrandOpen(true)}
+        onCopyGmail={() => { copyForGmail().catch(() => flash("Couldn’t access the clipboard")); }}
+        onCopyHtml={() => { copyHtml().catch(() => flash("Couldn’t access the clipboard")); }}
+        onDownload={() => { download(); }}
+      />
 
       {error && (
         <div className={cx("z-40 flex items-center justify-between gap-3 rounded-xl border border-red-100 bg-red-50 px-4 py-2 text-[13px] text-red-700 shadow-sm", editorVisible ? "absolute left-1/2 top-[72px] max-w-[560px] -translate-x-1/2" : "mx-3 mt-3")}>

@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  SECTION_LABELS, duplicateSection, insertSection, moveSection, moveSectionTo, removeSection, setByPath, updateSection,
+  SECTION_LABELS, duplicateSection, removeByPath, insertSection, moveSection, moveSectionTo, removeSection, setByPath, updateSection,
 } from "@/lib/editor/ops";
 import { injectPreview } from "@/lib/editor/previewScript";
 import { DEFAULT_BRAND, newSection, normalizeDoc } from "@/lib/email/defaults";
@@ -87,9 +87,8 @@ export function Studio() {
   const doc = hist.present;
   const [hydrated, setHydrated] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [focusImage, setFocusImage] = useState(false);
   const [device, setDevice] = useState<Device>("desktop");
-  const [leftTab, setLeftTab] = useState<"sections" | "ai">("sections");
+  const [leftTab, setLeftTab] = useState<"sections" | "ai">("ai");
   const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [busy, setBusy] = useState<"generate" | "edit" | null>(null);
   const [html, setHtml] = useState<string | null>(null);
@@ -255,7 +254,6 @@ export function Studio() {
 
   // ---------- derived ----------
   const selected: Section | null = doc?.sections.find((s) => s.id === selectedId) ?? null;
-  const selectedIndex = selected ? doc!.sections.indexOf(selected) : -1;
 
   const addSection = (type: SectionType) => {
     const s = newSection(type, brand);
@@ -342,7 +340,7 @@ export function Studio() {
           {/* left */}
           <aside className="flex w-[264px] shrink-0 flex-col border-r border-zinc-200/80 bg-zinc-50/70">
             <div className="flex gap-1 border-b border-zinc-200/80 p-2">
-              {([["sections", <Layers key="l" size={13} />, "Sections"], ["ai", <Sparkles key="s" size={13} />, "AI"]] as const).map(([k, icon, label]) => (
+              {([["ai", <Sparkles key="s" size={13} />, "AI"], ["sections", <Layers key="l" size={13} />, "Sections"]] as const).map(([k, icon, label]) => (
                 <button key={k} onClick={() => setLeftTab(k)}
                   className={cx("flex h-7 flex-1 items-center justify-center gap-1.5 rounded-md text-[12.5px] font-medium transition",
                     leftTab === k ? "bg-white text-zinc-900 shadow-[0_1px_2px_rgba(0,0,0,.06)] ring-1 ring-zinc-200" : "text-zinc-500 hover:text-zinc-800")}>
@@ -379,9 +377,10 @@ export function Studio() {
                 device={device}
                 selectedId={selectedId}
                 busy={busy === "edit"}
-                onSelect={(id) => { setSelectedId(id); setFocusImage(false); }}
+                onSelect={setSelectedId}
                 onEdit={(path, value) => commit((d) => setByPath(d, path, value))}
-                onImage={(id) => { setSelectedId(id); setFocusImage(true); }}
+                onSet={(items) => commit((d) => items.reduce((acc, it) => setByPath(acc, it.path, it.value), d))}
+                onRemove={(path) => commit((d) => removeByPath(d, path))}
                 onRerender={() => setRenderTick((t) => t + 1)}
               />
             )}
@@ -404,13 +403,7 @@ export function Studio() {
                 section={selected}
                 doc={doc}
                 brand={brand}
-                index={selectedIndex}
-                count={doc.sections.length}
-                focusImage={focusImage}
-                aiBusy={!!busy}
                 onPatch={(patch) => commit((d) => updateSection(d, selected.id, patch as Partial<Section>))}
-                onClose={() => setSelectedId(null)}
-                onAi={aiEdit}
               />
             ) : doc ? (
               <ThemeInspector

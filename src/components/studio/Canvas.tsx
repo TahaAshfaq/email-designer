@@ -16,7 +16,8 @@ export function Canvas({
   selectedId,
   onSelect,
   onEdit,
-  onImage,
+  onSet,
+  onRemove,
   onRerender,
   busy,
 }: {
@@ -25,7 +26,8 @@ export function Canvas({
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   onEdit: (path: string, value: string) => void;
-  onImage: (id: string) => void;
+  onSet: (items: { path: string; value: unknown }[]) => void;
+  onRemove: (path: string) => void;
   onRerender: () => void;
   busy: boolean;
 }) {
@@ -36,9 +38,9 @@ export function Canvas({
   const [heights, setHeights] = useState([800, 800]);
   const pending = useRef<number | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
-  const handlers = useRef({ onSelect, onEdit, onImage, onRerender });
+  const handlers = useRef({ onSelect, onEdit, onSet, onRemove, onRerender });
   useEffect(() => {
-    handlers.current = { onSelect, onEdit, onImage, onRerender };
+    handlers.current = { onSelect, onEdit, onSet, onRemove, onRerender };
   });
 
   // Load new html into the inactive frame.
@@ -52,7 +54,7 @@ export function Canvas({
 
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
-      const d = e.data as { aed?: string; id?: string | null; path?: string; value?: string; h?: number; top?: number };
+      const d = e.data as { aed?: string; id?: string | null; path?: string; value?: string; h?: number; top?: number; items?: { path: string; value: unknown }[] };
       if (!d || typeof d.aed !== "string") return;
       const idx = frames.findIndex((f) => f.current?.contentWindow === e.source);
       if (idx < 0) return;
@@ -63,7 +65,8 @@ export function Canvas({
       if (idx !== active) return;
       if (d.aed === "select") handlers.current.onSelect(d.id ?? null);
       else if (d.aed === "edit" && d.path) handlers.current.onEdit(d.path, d.value ?? "");
-      else if (d.aed === "image" && d.id) handlers.current.onImage(d.id);
+      else if (d.aed === "set" && Array.isArray(d.items)) handlers.current.onSet(d.items);
+      else if (d.aed === "remove" && d.path) handlers.current.onRemove(d.path);
       else if (d.aed === "rerender") handlers.current.onRerender();
       else if (d.aed === "scrollTo" && typeof d.top === "number" && scroller.current) {
         const frameTop = frames[active]!.current?.offsetTop ?? 0;

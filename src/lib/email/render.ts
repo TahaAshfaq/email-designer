@@ -139,30 +139,51 @@ function eyebrow(ctx: Ctx, p: Palette, path: string, value: string, align: strin
   });
 }
 
-function button(ctx: Ctx, p: Palette, path: string, link: Link, align: string, opts: { size?: "md" | "sm"; pt?: number } = {}) {
+/**
+ * A link's label, editable in place. In the editor it also carries the link's path and URL,
+ * so clicking it opens the link popup inside the email. `required` links can't be removed.
+ */
+function linkLabel(ctx: Ctx, path: string, link: Link, required = false): string {
+  const label = ed(ctx, `${path}.label`, link.label);
+  if (!ctx.editable) return label;
+  return `<span data-aed-link="${attr(path)}" data-aed-url="${attr(link.url)}" data-aed-req="${required ? 1 : 0}">${label}</span>`;
+}
+
+function button(ctx: Ctx, p: Palette, path: string, link: Link, align: string, opts: { size?: "md" | "sm"; pt?: number; required?: boolean } = {}) {
   const sm = opts.size === "sm";
-  return `<mj-button href="${attr(safeUrl(link.url))}" align="${align}" background-color="${p.buttonBg}" color="${p.buttonText}" border-radius="${ctx.t.buttonRadius}" font-family="${attr(ctx.t.bodyFont)}" font-size="${sm ? 14 : 15}px" font-weight="600" inner-padding="${sm ? "10px 18px" : "14px 26px"}" padding="${opts.pt ?? 8}px 0 0 0">${ed(ctx, `${path}.label`, link.label)}</mj-button>`;
+  return `<mj-button href="${attr(safeUrl(link.url))}" align="${align}" background-color="${p.buttonBg}" color="${p.buttonText}" border-radius="${ctx.t.buttonRadius}" font-family="${attr(ctx.t.bodyFont)}" font-size="${sm ? 14 : 15}px" font-weight="600" inner-padding="${sm ? "10px 18px" : "14px 26px"}" padding="${opts.pt ?? 8}px 0 0 0">${linkLabel(ctx, path, link, opts.required)}</mj-button>`;
 }
 
 function textLink(ctx: Ctx, p: Palette, path: string, link: Link, align: string, pt = 14) {
   return text(
-    `<a href="${attr(safeUrl(link.url))}" style="color:${p.accentText};text-decoration:none;font-weight:600;">${ed(ctx, `${path}.label`, link.label)} &rarr;</a>`,
+    `<a href="${attr(safeUrl(link.url))}" style="color:${p.accentText};text-decoration:none;font-weight:600;">${linkLabel(ctx, path, link)} &rarr;</a>`,
     { align, "font-family": ctx.t.bodyFont, "font-size": "15px", padding: `${pt}px 0 0 0` },
   );
 }
 
-function image(ctx: Ctx, p: Palette, path: string, url: string | null, alt: string, opts: { radius?: number; height?: number; href?: string | null; pad?: string } = {}) {
+function image(ctx: Ctx, p: Palette, path: string, url: string | null, alt: string, opts: { radius?: number; height?: number; href?: string | null; hrefPath?: string; pad?: string } = {}) {
   const radius = opts.radius ?? ctx.t.radius;
+  // In the editor, images carry their paths so clicking one opens the image popup in the email.
+  const imgData = ctx.editable
+    ? ` data-aed-image="${attr(path)}" data-aed-url="${attr(url ?? "")}"` +
+      (opts.hrefPath ? ` data-aed-href="${attr(opts.hrefPath)}" data-aed-hrefval="${attr(opts.href ?? "")}"` : "")
+    : "";
   if (!url) {
     if (!ctx.editable) return "";
     const h = opts.height ?? 240;
     return text(
-      `<div class="aed-ph" data-aed-image="${attr(path)}" style="height:${h}px;line-height:${h}px;border-radius:${radius}px;background:${p.tint};border:1.5px dashed ${p.border};color:${p.subtle};font-size:14px;font-weight:500;text-align:center;">＋ Add image</div>`,
+      `<div class="aed-ph"${imgData} style="height:${h}px;line-height:${h}px;border-radius:${radius}px;background:${p.tint};border:1.5px dashed ${p.border};color:${p.subtle};font-size:14px;font-weight:500;text-align:center;">＋ Add image</div>`,
+      { padding: opts.pad ?? "0" },
+    );
+  }
+  if (ctx.editable) {
+    return text(
+      `<img class="aed-img" src="${attr(url)}" alt="${attr(alt)}"${imgData} style="display:block;width:100%;height:auto;border:0;border-radius:${radius}px;cursor:pointer;" />`,
       { padding: opts.pad ?? "0" },
     );
   }
   const href = opts.href ? ` href="${attr(safeUrl(opts.href))}"` : "";
-  const edAttr = ctx.editable ? ` css-class="aed-img" ` : "";
+  const edAttr = "";
   return `<mj-image src="${attr(url)}" alt="${attr(alt)}"${href} border-radius="${radius}px" padding="${opts.pad ?? "0"}"${edAttr}></mj-image>`;
 }
 
@@ -175,9 +196,10 @@ function initials(name: string) {
   return esc(name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "•");
 }
 
-function avatar(ctx: Ctx, p: Palette, name: string, url: string | null, size = 44) {
-  if (url) return `<img src="${attr(url)}" width="${size}" height="${size}" alt="${attr(name)}" style="display:block;width:${size}px;height:${size}px;border-radius:50%;object-fit:cover;" />`;
-  return `<div style="width:${size}px;height:${size}px;line-height:${size}px;border-radius:50%;background:${ctx.t.primary};color:${p.buttonText === "#FFFFFF" ? "#FFFFFF" : "#FFFFFF"};text-align:center;font-weight:700;font-size:${Math.round(size * 0.36)}px;font-family:${attr(ctx.t.bodyFont)};">${initials(name)}</div>`;
+function avatar(ctx: Ctx, p: Palette, name: string, url: string | null, size = 44, path?: string) {
+  const d = ctx.editable && path ? ` data-aed-image="${attr(path)}" data-aed-url="${attr(url ?? "")}"` : "";
+  if (url) return `<img${d} src="${attr(url)}" width="${size}" height="${size}" alt="${attr(name)}" style="display:block;width:${size}px;height:${size}px;border-radius:50%;object-fit:cover;" />`;
+  return `<div${d} style="width:${size}px;height:${size}px;line-height:${size}px;border-radius:50%;background:${ctx.t.primary};color:${p.buttonText === "#FFFFFF" ? "#FFFFFF" : "#FFFFFF"};text-align:center;font-weight:700;font-size:${Math.round(size * 0.36)}px;font-family:${attr(ctx.t.bodyFont)};">${initials(name)}</div>`;
 }
 
 const col = (inner: string, a = "") => `<mj-column ${a}>${inner}</mj-column>`;
@@ -202,7 +224,7 @@ const header: R<"header"> = (s, ctx, p) => {
   const logo = text(mark, { align, padding: "0", "line-height": "28px" });
   if (s.variant === "logo-left-links" && s.links.length) {
     const links = s.links
-      .map((l, i) => `<a href="${attr(safeUrl(l.url))}" style="color:${p.muted};text-decoration:none;margin-left:18px;">${ed(ctx, `${s.id}.links.${i}.label`, l.label)}</a>`)
+      .map((l, i) => `<a href="${attr(safeUrl(l.url))}" style="color:${p.muted};text-decoration:none;margin-left:18px;">${linkLabel(ctx, `${s.id}.links.${i}`, l)}</a>`)
       .join("");
     return [{
       body: `<mj-group>${col(logo, 'width="40%" vertical-align="middle"')}${col(
@@ -316,7 +338,7 @@ const cta: R<"cta"> = (s, ctx, p) => {
   const inner = (pp: Palette) =>
     headingText(ctx, pp, `${s.id}.headline`, s.headline, 2, align, { pb: s.body ? 10 : 6, size: s.variant === "banner" ? ctx.t.type.h2 + 4 : undefined }) +
     (s.body ? bodyText(ctx, pp, `${s.id}.body`, s.body, align, { color: pp.muted }) : "") +
-    button(ctx, pp, `${s.id}.button`, s.button, align, { pt: 22 }) +
+    button(ctx, pp, `${s.id}.button`, s.button, align, { pt: 22, required: true }) +
     (s.note ? text(ed(ctx, `${s.id}.note`, s.note), { align, color: pp.subtle, "font-size": "13px", "font-family": ctx.t.bodyFont, padding: "14px 0 0 0" }) : "");
 
   if (s.variant === "card") {
@@ -331,7 +353,7 @@ const cta: R<"cta"> = (s, ctx, p) => {
 
 const imageSection: R<"image"> = (s, ctx, p) => {
   const full = s.variant === "full";
-  const im = image(ctx, p, `${s.id}.url`, s.url, s.alt, { radius: s.variant === "rounded" ? ctx.t.radius : 0, href: s.link, height: 280 });
+  const im = image(ctx, p, `${s.id}.url`, s.url, s.alt, { radius: s.variant === "rounded" ? ctx.t.radius : 0, href: s.link, hrefPath: `${s.id}.link`, height: 280 });
   const cap = s.caption
     ? text(ed(ctx, `${s.id}.caption`, s.caption), { align: "center", color: p.subtle, "font-size": "13px", "font-family": ctx.t.bodyFont, padding: `12px ${full ? 40 : 0}px 0` })
     : "";
@@ -364,7 +386,7 @@ const quote: R<"quote"> = (s, ctx, p) => {
   const q = `<div style="font-family:${attr(large ? ctx.t.headingFont : ctx.t.headingFont)};font-size:${large ? 26 : 20}px;line-height:1.45;font-weight:${large ? 500 : 500};letter-spacing:-0.01em;color:${p.heading};margin:14px 0 22px;">${ed(ctx, `${s.id}.quote`, s.quote)}</div>`;
   const who =
     `<table role="presentation" cellpadding="0" cellspacing="0" border="0" ${align === "center" ? 'align="center"' : ""}><tr>` +
-    `<td valign="middle" style="padding-right:12px;">${avatar(ctx, p, s.author, s.avatarUrl, 40)}</td>` +
+    `<td valign="middle" style="padding-right:12px;">${avatar(ctx, p, s.author, s.avatarUrl, 40, `${s.id}.avatarUrl`)}</td>` +
     `<td valign="middle" style="text-align:left;"><div style="font-weight:650;font-size:15px;color:${p.heading};">${ed(ctx, `${s.id}.author`, s.author)}</div>` +
     (s.role ? `<div style="font-size:14px;color:${p.muted};">${ed(ctx, `${s.id}.role`, s.role)}</div>` : "") +
     `</td></tr></table>`;
@@ -450,7 +472,7 @@ const signature: R<"signature"> = (s, ctx, p) => {
   const signoff = `<div style="font-size:${ctx.t.type.body}px;color:${p.text};margin:0 0 16px;">${ed(ctx, `${s.id}.signoff`, s.signoff)}</div>`;
   const block =
     s.variant === "card"
-      ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td valign="middle" style="padding-right:14px;">${avatar(ctx, p, s.name, s.avatarUrl, 48)}</td><td valign="middle">${nameBlock}</td></tr></table>`
+      ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td valign="middle" style="padding-right:14px;">${avatar(ctx, p, s.name, s.avatarUrl, 48, `${s.id}.avatarUrl`)}</td><td valign="middle">${nameBlock}</td></tr></table>`
       : nameBlock;
   return [{ body: col(text(signoff + block, { padding: "0", "font-family": ctx.t.bodyFont, align: "left" })) }];
 };
@@ -458,7 +480,7 @@ const signature: R<"signature"> = (s, ctx, p) => {
 const footer: R<"footer"> = (s, ctx, p) => {
   const align = s.variant === "centered" ? "center" : "left";
   const links = s.links
-    .map((l, i) => `<a href="${attr(safeUrl(l.url))}" style="color:${p.muted};text-decoration:underline;">${ed(ctx, `${s.id}.links.${i}.label`, l.label)}</a>`)
+    .map((l, i) => `<a href="${attr(safeUrl(l.url))}" style="color:${p.muted};text-decoration:underline;">${linkLabel(ctx, `${s.id}.links.${i}`, l)}</a>`)
     .join("&nbsp;&nbsp;&middot;&nbsp;&nbsp;");
   const lines = [
     `<div style="font-weight:650;color:${p.text};font-size:14px;margin-bottom:6px;">${ed(ctx, `${s.id}.companyName`, s.companyName)}</div>`,

@@ -1,7 +1,7 @@
 /**
  * Script + styles injected into the editable preview iframe. It talks to the editor
  * through postMessage:
- *   iframe -> parent: {aed:"select", id} {aed:"edit", path, value} {aed:"height", h} {aed:"image", id}
+ *   iframe -> parent: {aed:"select", id} {aed:"edit", path, value} {aed:"set", items:[{path, value}]} {aed:"remove", path} {aed:"height", h}
  *   parent -> iframe: {aed:"select", id}
  */
 export function previewInjection(labels: Record<string, string>, selectedId: string | null): string {
@@ -22,6 +22,18 @@ export function previewInjection(labels: Record<string, string>, selectedId: str
     #aed-sel .tag,#aed-hover .tag{position:absolute;top:0;left:0;transform:translateY(-100%);font:600 11px/1 Inter,system-ui,sans-serif;letter-spacing:.01em;padding:5px 8px;border-radius:6px 6px 0 0;color:#fff;background:#6366F1;white-space:nowrap;}
     #aed-hover .tag{background:rgba(99,102,241,.75);}
     #aed-sel.top .tag,#aed-hover.top .tag{transform:none;border-radius:0 0 6px 0;}
+    #aed-pop{position:absolute;z-index:2147483647;width:300px;box-sizing:border-box;padding:12px;border-radius:12px;background:#fff;border:1px solid #e4e4e7;box-shadow:0 12px 32px -8px rgba(0,0,0,.25),0 2px 6px rgba(0,0,0,.06);font:13px/1.4 Inter,system-ui,sans-serif;color:#18181b;text-align:left;}
+    #aed-pop .t{font-weight:600;font-size:12px;color:#52525b;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;}
+    #aed-pop label{display:block;font-size:11.5px;font-weight:500;color:#52525b;margin:8px 0 4px;}
+    #aed-pop input{width:100%;box-sizing:border-box;height:32px;padding:0 10px;border:1px solid #e4e4e7;border-radius:8px;font:13px Inter,system-ui,sans-serif;color:#18181b;outline:none;}
+    #aed-pop input:focus{border-color:#818cf8;box-shadow:0 0 0 3px rgba(99,102,241,.15);}
+    #aed-pop .row{display:flex;gap:6px;justify-content:flex-end;margin-top:12px;}
+    #aed-pop button{height:30px;padding:0 12px;border-radius:8px;border:0;font:500 12.5px Inter,system-ui,sans-serif;cursor:pointer;}
+    #aed-pop .ok{background:#18181b;color:#fff;}
+    #aed-pop .rm{background:transparent;color:#dc2626;margin-right:auto;}
+    #aed-pop .rm:hover{background:#fef2f2;}
+    #aed-pop .hint{font-size:11px;color:#71717a;margin-top:6px;}
+    [data-aed-link]{cursor:pointer;}
   </style>`;
 
   const js = `
@@ -82,15 +94,96 @@ export function previewInjection(labels: Record<string, string>, selectedId: str
       var range = document.createRange(); range.selectNodeContents(el); range.collapse(false);
       var sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
     }
+    // ---- in-email popup for links and images ----
+    var pop = null;
+    function closePop(){ if (pop) { pop.remove(); pop = null; } }
+    function field(label, value, ph){
+      var l = document.createElement("label"); l.textContent = label;
+      var i = document.createElement("input"); i.value = value || ""; i.placeholder = ph || ""; i.spellcheck = false;
+      pop.appendChild(l); pop.appendChild(i); return i;
+    }
+    function openPop(anchor, title, build){
+      closePop();
+      pop = document.createElement("div"); pop.id = "aed-pop";
+      var t = document.createElement("div"); t.className = "t"; t.textContent = title; pop.appendChild(t);
+      var api = build();
+      var row = document.createElement("div"); row.className = "row";
+      if (api.remove) { var rm = document.createElement("button"); rm.className = "rm"; rm.textContent = api.removeLabel || "Remove"; rm.onclick = function(){ api.remove(); closePop(); }; row.appendChild(rm); }
+      var ok = document.createElement("button"); ok.className = "ok"; ok.textContent = "Done"; ok.onclick = function(){ api.save(); closePop(); }; row.appendChild(ok);
+      pop.appendChild(row);
+      if (api.hint) { var h = document.createElement("div"); h.className = "hint"; h.textContent = api.hint; pop.appendChild(h); }
+      pop.addEventListener("keydown", function(e){
+        if (e.key === "Enter") { e.preventDefault(); api.save(); closePop(); }
+        if (e.key === "Escape") { e.preventDefault(); closePop(); }
+        e.stopPropagation();
+      });
+      document.body.appendChild(pop);
+      var r = anchor.getBoundingClientRect();
+      var left = Math.min(Math.max(8, r.left + scrollX + r.width / 2 - 150), document.documentElement.clientWidth - 308);
+      pop.style.left = left + "px";
+      pop.style.top = (r.bottom + scrollY + 8) + "px";
+      var first = pop.querySelector("input"); if (first) { first.focus(); first.select(); }
+    }
+    function linkPop(el){
+      var path = el.getAttribute("data-aed-link");
+      var labelEl = el.querySelector(".aed-edit");
+      var target = el.closest("a") || el;
+      openPop(target, "Link", function(){
+        var label = field("Text", labelEl ? labelEl.textContent : "");
+        var url = field("URL", el.getAttribute("data-aed-url"), "https://");
+        return {
+          save: function(){
+            var items = [];
+            if (labelEl && label.value.trim() && label.value !== labelEl.textContent) items.push({path: path + ".label", value: label.value.trim()});
+            if (url.value !== el.getAttribute("data-aed-url")) items.push({path: path + ".url", value: url.value.trim()});
+            if (items.length) post({aed:"set", items: items});
+          },
+          remove: el.getAttribute("data-aed-req") === "1" ? null : function(){ post({aed:"remove", path: path}); },
+          removeLabel: "Remove link",
+          hint: "Tip: double-click the text to edit it in place."
+        };
+      });
+    }
+    function imagePop(el){
+      var path = el.getAttribute("data-aed-image");
+      var hrefPath = el.getAttribute("data-aed-href");
+      var has = !!el.getAttribute("data-aed-url");
+      openPop(el, has ? "Image" : "Add image", function(){
+        var url = field("Image URL", el.getAttribute("data-aed-url"), "https://…/image.jpg");
+        var href = hrefPath ? field("Link when clicked (optional)", el.getAttribute("data-aed-hrefval"), "https://") : null;
+        return {
+          save: function(){
+            var items = [{path: path, value: url.value.trim() || null}];
+            if (href) items.push({path: hrefPath, value: href.value.trim() || null});
+            post({aed:"set", items: items});
+          },
+          remove: has ? function(){ post({aed:"set", items: [{path: path, value: null}]}); } : null,
+          removeLabel: "Remove image",
+          hint: "Use a public image link (PNG or JPG)."
+        };
+      });
+    }
+    document.addEventListener("mousedown", function(e){ if (pop && !pop.contains(e.target)) closePop(); }, true);
+
     document.addEventListener("click", function(e){
+      if (pop && pop.contains(e.target)) return;
       var a = e.target.closest("a"); if (a) e.preventDefault();
-      var ph = e.target.closest(".aed-ph");
       var id = idOf(e.target);
       if (id && id !== selected) { selected = id; place("aed-sel", id); place("aed-hover", null); post({aed:"select", id:id}); }
-      if (ph) { post({aed:"image", id:id}); return; }
+      var img = e.target.closest("[data-aed-image]");
+      if (img) { imagePop(img); return; }
+      var lnk = e.target.closest("[data-aed-link]");
+      if (lnk && !(editing && lnk.contains(editing))) { linkPop(lnk); return; }
       var ed = e.target.closest(".aed-edit");
       if (ed) startEdit(ed);
       else if (!id) { selected = null; place("aed-sel", null); post({aed:"select", id:null}); }
+    }, true);
+    document.addEventListener("dblclick", function(e){
+      var lnk = e.target.closest("[data-aed-link]");
+      if (!lnk) return;
+      closePop();
+      var ed = lnk.querySelector(".aed-edit");
+      if (ed) startEdit(ed);
     }, true);
     document.addEventListener("keydown", function(e){
       if (!editing) return;

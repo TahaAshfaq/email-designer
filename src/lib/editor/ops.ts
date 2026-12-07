@@ -21,6 +21,22 @@ export function setByPath(doc: EmailDoc, path: string, value: unknown): EmailDoc
   };
 }
 
+/** Remove the value at a path: an array item is spliced out, anything else becomes null. */
+export function removeByPath(doc: EmailDoc, path: string): EmailDoc {
+  const keys = path.split(".");
+  const last = keys.at(-1)!;
+  if (/^\d+$/.test(last)) {
+    const parentPath = keys.slice(0, -1).join(".");
+    const [id, ...rest] = keys.slice(0, -1);
+    const section = doc.sections.find((s) => s.id === id) as unknown as Record<string, unknown> | undefined;
+    let arr: unknown = section;
+    for (const k of rest) arr = (arr as Record<string, unknown> | undefined)?.[k];
+    if (!Array.isArray(arr)) return doc;
+    return setByPath(doc, parentPath, arr.filter((_, i) => i !== Number(last)));
+  }
+  return setByPath(doc, path, null);
+}
+
 export function updateSection(doc: EmailDoc, id: string, patch: Partial<Section>): EmailDoc {
   return { ...doc, sections: doc.sections.map((s) => (s.id === id ? ({ ...s, ...patch } as Section) : s)) };
 }

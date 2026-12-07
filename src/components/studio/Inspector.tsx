@@ -1,10 +1,8 @@
 "use client";
 
 import {
-  AlignCenter, AlignLeft, ArrowUp, ImageIcon, Plus, Sparkles, Trash2, X,
+  AlignCenter, AlignLeft, ArrowUp, Plus, Trash2,
 } from "lucide-react";
-import { ReactNode, useState } from "react";
-import { SECTION_LABELS } from "@/lib/editor/ops";
 import { Brand, EmailDoc, Link, SECTION_VARIANTS, Section, SectionBackground, Theme } from "@/lib/email/schema";
 import { makeTokens } from "@/lib/email/tokens";
 import { Button, CommitInput, Field, IconButton, Segmented, cx, inputCls } from "../ui";
@@ -116,127 +114,6 @@ const FIELDS: Record<Section["type"], F[]> = {
 
 const human = (s: string) => s.replace(/-/g, " ").replace(/^\w/, (c) => c.toUpperCase());
 
-// ---------- generic field renderers ----------
-
-function Optional({ label, on, onToggle, children }: { label: string; on: boolean; onToggle: (on: boolean) => void; children: ReactNode }) {
-  return (
-    <div>
-      <div className="mb-1.5 flex items-center justify-between">
-        <span className={cx("text-[12px] font-medium", on ? "text-zinc-600" : "text-zinc-400")}>{label}</span>
-        <button
-          onClick={() => onToggle(!on)}
-          className={cx("relative h-[18px] w-[30px] rounded-full transition-colors", on ? "bg-brand-500" : "bg-zinc-200")}
-          aria-label={`${on ? "Remove" : "Add"} ${label}`}
-        >
-          <span className={cx("absolute top-[2px] h-[14px] w-[14px] rounded-full bg-white shadow transition-all", on ? "left-[14px]" : "left-[2px]")} />
-        </button>
-      </div>
-      {on && children}
-    </div>
-  );
-}
-
-function LinkEditor({ value, onChange }: { value: Link; onChange: (l: Link) => void }) {
-  return (
-    <div className="space-y-1.5">
-      <CommitInput value={value.label} onCommit={(label) => onChange({ ...value, label })} placeholder="Label" />
-      <CommitInput value={value.url} onCommit={(url) => onChange({ ...value, url })} placeholder="https://" className="font-mono text-[12px] text-zinc-500" />
-    </div>
-  );
-}
-
-function ImageEditor({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  return (
-    <div className="space-y-2">
-      {value && /^https?:/.test(value) && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={value} alt="" className="h-24 w-full rounded-lg border border-zinc-200 object-cover" />
-      )}
-      <CommitInput value={value} onCommit={onChange} placeholder="Paste an image URL (https://…)" className="font-mono text-[12px]" />
-      <p className="text-[11.5px] text-zinc-400">Use a public image link. Uploads and AI images come later.</p>
-    </div>
-  );
-}
-
-function FieldEditor({ f, value, onChange, autoFocusImage }: { f: F; value: unknown; onChange: (v: unknown) => void; autoFocusImage?: boolean }) {
-  if (f.kind === "text" || f.kind === "textarea") {
-    const input = (
-      <CommitInput
-        value={(value as string) ?? ""}
-        onCommit={onChange}
-        multiline={f.kind === "textarea"}
-        rows={f.rows ?? 3}
-        placeholder={f.placeholder}
-      />
-    );
-    if (f.opt) return <Optional label={f.label} on={value !== null} onToggle={(on) => onChange(on ? "" : null)}>{input}</Optional>;
-    return <Field label={f.label} hint={f.k === "body" ? "Blank line = new paragraph · **bold** · [link](https://…) · “- ” for bullets" : undefined}>{input}</Field>;
-  }
-  if (f.kind === "image") {
-    const ed = <ImageEditor value={(value as string) ?? ""} onChange={(v) => onChange(v || null)} />;
-    if (f.opt) return <Optional label={f.label} on={value !== null || !!autoFocusImage} onToggle={(on) => onChange(on ? "https://" : null)}>{ed}</Optional>;
-    return <Field label={f.label}>{ed}</Field>;
-  }
-  if (f.kind === "link") {
-    const ed = <LinkEditor value={(value as Link) ?? link()} onChange={onChange} />;
-    if (f.opt) return <Optional label={f.label} on={value !== null} onToggle={(on) => onChange(on ? link() : null)}>{ed}</Optional>;
-    return <Field label={f.label}>{ed}</Field>;
-  }
-  if (f.kind === "links") {
-    const links = (value as Link[]) ?? [];
-    return (
-      <Field label={f.label}>
-        <div className="space-y-2">
-          {links.map((l, i) => (
-            <div key={i} className="relative rounded-lg border border-zinc-200 bg-zinc-50/60 p-2 pr-8">
-              <LinkEditor value={l} onChange={(nl) => onChange(links.map((x, j) => (j === i ? nl : x)))} />
-              <IconButton label="Remove link" className="absolute right-1 top-1" onClick={() => onChange(links.filter((_, j) => j !== i))}>
-                <X size={13} />
-              </IconButton>
-            </div>
-          ))}
-          <Button size="sm" variant="ghost" onClick={() => onChange([...links, link("Link")])}>
-            <Plus size={13} /> Add link
-          </Button>
-        </div>
-      </Field>
-    );
-  }
-  // items
-  const fi = f as Extract<F, { kind: "items" }>;
-  const items = (value as Record<string, unknown>[]) ?? [];
-  const set = (next: Record<string, unknown>[]) => onChange(next);
-  return (
-    <div>
-      <div className="mb-1.5 text-[12px] font-medium text-zinc-600">{f.label}</div>
-      <div className="space-y-2">
-        {items.map((it, i) => (
-          <details key={i} className="group rounded-lg border border-zinc-200 bg-white open:shadow-[0_1px_2px_rgba(0,0,0,.04)]">
-            <summary className="flex cursor-pointer list-none items-center gap-2 px-2.5 py-2 text-[13px]">
-              <span className="w-4 text-center text-zinc-400 tabular-nums">{i + 1}</span>
-              <span className="flex-1 truncate font-medium text-zinc-700">{String(it.title ?? it.value ?? fi.item)}</span>
-              <IconButton label="Move up" disabled={i === 0} onClick={(e) => { e.preventDefault(); const n = [...items]; [n[i - 1], n[i]] = [n[i]!, n[i - 1]!]; set(n); }}>
-                <ArrowUp size={13} />
-              </IconButton>
-              <IconButton label="Remove" onClick={(e) => { e.preventDefault(); set(items.filter((_, j) => j !== i)); }}>
-                <Trash2 size={13} />
-              </IconButton>
-            </summary>
-            <div className="space-y-3 border-t border-zinc-100 p-2.5">
-              {fi.fields.map((sf) => (
-                <FieldEditor key={sf.k} f={sf} value={it[sf.k] ?? null} onChange={(v) => set(items.map((x, j) => (j === i ? { ...x, [sf.k]: v } : x)))} />
-              ))}
-            </div>
-          </details>
-        ))}
-        <Button size="sm" variant="ghost" onClick={() => set([...items, fi.make()])}>
-          <Plus size={13} /> Add {fi.item}
-        </Button>
-      </div>
-    </div>
-  );
-}
-
 // ---------- section inspector ----------
 
 const BG_OPTIONS: { key: SectionBackground; label: string }[] = [
@@ -247,113 +124,142 @@ const BG_OPTIONS: { key: SectionBackground; label: string }[] = [
   { key: "canvas", label: "Page" },
 ];
 
-export function SectionInspector({
-  section, doc, brand, index, count, focusImage, onPatch, onClose, onAi, aiBusy,
-}: {
+/** Text a field gets when it is switched on, so it shows up in the email ready to edit in place. */
+const STARTER_TEXT: Record<string, string> = {
+  eyebrow: "New", subheadline: "Add a supporting sentence.", heading: "Heading", intro: "Add a short intro.",
+  body: "Add your text here.", note: "Add a short note.", caption: "Add a caption", role: "Role, Company",
+  description: "Add a description.", time: "6:00 PM", location: "Location", title: "Title", company: "Company",
+  email: "you@example.com", phone: "+1 555 0100", address: "Street, City", unsubscribeLabel: "Unsubscribe",
+  price: "$0", icon: "✨", link: "https://",
+};
+
+function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <button onClick={() => onChange(!on)} className="flex w-full items-center justify-between rounded-lg px-1 py-1.5 text-left transition hover:bg-zinc-50">
+      <span className={cx("text-[12.5px]", on ? "font-medium text-zinc-700" : "text-zinc-400")}>{label}</span>
+      <span className={cx("relative h-[18px] w-[30px] shrink-0 rounded-full transition-colors", on ? "bg-brand-500" : "bg-zinc-200")}>
+        <span className={cx("absolute top-[2px] h-[14px] w-[14px] rounded-full bg-white shadow transition-all", on ? "left-[14px]" : "left-[2px]")} />
+      </span>
+    </button>
+  );
+}
+
+/** Add, remove and reorder repeated items. Their text is edited in the email itself. */
+function ListManager({ label, itemName, items, title, onChange, make }: {
+  label: string;
+  itemName: string;
+  items: Record<string, unknown>[];
+  title: (it: Record<string, unknown>) => string;
+  onChange: (next: Record<string, unknown>[]) => void;
+  make: () => Record<string, unknown>;
+}) {
+  return (
+    <div>
+      <div className="mb-1.5 text-[12px] font-medium text-zinc-600">{label}</div>
+      <div className="space-y-1">
+        {items.map((it, i) => (
+          <div key={i} className="group flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2 py-1.5">
+            <span className="w-4 text-center text-[11.5px] tabular-nums text-zinc-400">{i + 1}</span>
+            <span className="flex-1 truncate text-[12.5px] text-zinc-700">{title(it) || itemName}</span>
+            <IconButton label="Move up" disabled={i === 0} onClick={() => { const n = [...items]; [n[i - 1], n[i]] = [n[i]!, n[i - 1]!]; onChange(n); }}>
+              <ArrowUp size={13} />
+            </IconButton>
+            <IconButton label={`Remove ${itemName}`} onClick={() => onChange(items.filter((_, j) => j !== i))}>
+              <Trash2 size={13} />
+            </IconButton>
+          </div>
+        ))}
+        <Button size="sm" variant="ghost" onClick={() => onChange([...items, make()])}>
+          <Plus size={13} /> Add {itemName}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+export function SectionInspector({ section, doc, brand, onPatch }: {
   section: Section;
   doc: EmailDoc;
   brand: Brand;
-  index: number;
-  count: number;
-  focusImage: boolean;
   onPatch: (patch: Record<string, unknown>) => void;
-  onClose: () => void;
-  onAi: (instruction: string) => void;
-  aiBusy: boolean;
 }) {
   const tokens = makeTokens(doc, brand);
-  const [ask, setAsk] = useState("");
   const r = section as unknown as Record<string, unknown>;
+  const fields = FIELDS[section.type];
+  // Optional text and links can be switched on or off; images are added by clicking them in the email.
+  const toggles = fields.filter((f) => "opt" in f && f.opt && f.kind !== "image");
+  const lists = fields.filter((f) => f.kind === "items" || f.kind === "links");
+  const site = brand.website ?? "https://";
+
+  const turnOn = (f: F) =>
+    f.kind === "link" ? { label: f.k === "button" ? "Get started" : "Learn more", url: site } : (STARTER_TEXT[f.k] ?? f.label);
 
   return (
     <div className="rise flex h-full flex-col">
-      <div className="flex items-center gap-1 border-b border-zinc-200/80 px-4 py-3">
-        <div className="min-w-0 flex-1">
-          <div className="text-[13px] font-semibold text-zinc-900">{SECTION_LABELS[section.type]}</div>
-          <div className="text-[11.5px] text-zinc-400">Section {index + 1} of {count}</div>
-        </div>
-        <IconButton label="Close" onClick={onClose}><X size={15} /></IconButton>
-      </div>
-
       <div className="scrollbar-thin flex-1 space-y-5 overflow-y-auto px-4 py-4">
-        {/* AI on this section */}
-        <form
-          onSubmit={(e) => { e.preventDefault(); if (ask.trim()) { onAi(ask.trim()); setAsk(""); } }}
-          className="rounded-xl border border-brand-200/70 bg-gradient-to-b from-brand-50/80 to-white p-2 shadow-[0_1px_2px_rgba(79,70,229,.06)]"
-        >
-          <div className="flex items-center gap-2">
-            <Sparkles size={14} className="ml-1 shrink-0 text-brand-500" />
-            <input
-              value={ask}
-              onChange={(e) => setAsk(e.target.value)}
-              disabled={aiBusy}
-              placeholder="Ask AI to change this section…"
-              className="h-7 flex-1 bg-transparent text-[13px] placeholder:text-zinc-400 focus:outline-none"
-            />
-          </div>
-          <div className="mt-1.5 flex flex-wrap gap-1">
-            {["Make it shorter", "More premium", "Punchier headline", "Rewrite"].map((q) => (
-              <button key={q} type="button" disabled={aiBusy} onClick={() => onAi(q)}
-                className="rounded-md bg-white px-2 py-1 text-[11.5px] font-medium text-zinc-600 ring-1 ring-zinc-200 transition hover:text-zinc-900 hover:ring-zinc-300 disabled:opacity-50">
-                {q}
-              </button>
-            ))}
-          </div>
-        </form>
-
-        <div className="space-y-3">
-          {SECTION_VARIANTS[section.type].length > 1 && (
-            <Field label="Layout">
-              <div className="grid grid-cols-2 gap-1.5">
-                {SECTION_VARIANTS[section.type].map((v) => (
-                  <button key={v} onClick={() => onPatch({ variant: v })}
-                    className={cx("rounded-lg border px-2 py-1.5 text-[12.5px] font-medium transition",
-                      section.variant === v ? "border-brand-500 bg-brand-50 text-brand-700 ring-1 ring-brand-500" : "border-zinc-200 text-zinc-600 hover:border-zinc-300 hover:text-zinc-900")}>
-                    {human(v)}
-                  </button>
-                ))}
-              </div>
-            </Field>
-          )}
-          <Field label="Background">
-            <div className="flex gap-1.5">
-              {BG_OPTIONS.map((b) => {
-                const c = tokens.palette(b.key).bg;
-                return (
-                  <button key={b.key} title={b.label} onClick={() => onPatch({ background: b.key })} className="group flex flex-1 flex-col items-center gap-1">
-                    <span className={cx("h-7 w-full rounded-md border transition", section.background === b.key ? "border-brand-500 ring-2 ring-brand-500/30" : "border-zinc-200 group-hover:border-zinc-300")} style={{ background: c }} />
-                    <span className={cx("text-[10.5px]", section.background === b.key ? "font-semibold text-zinc-800" : "text-zinc-400")}>{b.label}</span>
-                  </button>
-                );
-              })}
+        {SECTION_VARIANTS[section.type].length > 1 && (
+          <Field label="Layout">
+            <div className="grid grid-cols-2 gap-1.5">
+              {SECTION_VARIANTS[section.type].map((v) => (
+                <button key={v} onClick={() => onPatch({ variant: v })}
+                  className={cx("rounded-lg border px-2 py-1.5 text-[12.5px] font-medium transition",
+                    section.variant === v ? "border-brand-500 bg-brand-50 text-brand-700 ring-1 ring-brand-500" : "border-zinc-200 text-zinc-600 hover:border-zinc-300 hover:text-zinc-900")}>
+                  {human(v)}
+                </button>
+              ))}
             </div>
           </Field>
-          <div className="grid grid-cols-[1fr_auto] gap-2">
-            <Field label="Spacing">
-              <Segmented size="sm" value={section.padding} onChange={(v) => onPatch({ padding: v })}
-                options={[{ value: "compact", label: "S" }, { value: "normal", label: "M" }, { value: "spacious", label: "L" }]} />
-            </Field>
-            <Field label="Align">
-              <div className="w-[76px]">
-                <Segmented size="sm" value={section.align} onChange={(v) => onPatch({ align: v })}
-                  options={[{ value: "left", label: <AlignLeft size={13} />, title: "Left" }, { value: "center", label: <AlignCenter size={13} />, title: "Center" }]} />
-              </div>
-            </Field>
+        )}
+        <Field label="Background">
+          <div className="flex gap-1.5">
+            {BG_OPTIONS.map((b) => {
+              const c = tokens.palette(b.key).bg;
+              return (
+                <button key={b.key} title={b.label} onClick={() => onPatch({ background: b.key })} className="group flex flex-1 flex-col items-center gap-1">
+                  <span className={cx("h-7 w-full rounded-md border transition", section.background === b.key ? "border-brand-500 ring-2 ring-brand-500/30" : "border-zinc-200 group-hover:border-zinc-300")} style={{ background: c }} />
+                  <span className={cx("text-[10.5px]", section.background === b.key ? "font-semibold text-zinc-800" : "text-zinc-400")}>{b.label}</span>
+                </button>
+              );
+            })}
           </div>
+        </Field>
+        <div className="grid grid-cols-[1fr_auto] gap-2">
+          <Field label="Spacing">
+            <Segmented size="sm" value={section.padding} onChange={(v) => onPatch({ padding: v })}
+              options={[{ value: "compact", label: "S" }, { value: "normal", label: "M" }, { value: "spacious", label: "L" }]} />
+          </Field>
+          <Field label="Align">
+            <div className="w-[76px]">
+              <Segmented size="sm" value={section.align} onChange={(v) => onPatch({ align: v })}
+                options={[{ value: "left", label: <AlignLeft size={13} />, title: "Left" }, { value: "center", label: <AlignCenter size={13} />, title: "Center" }]} />
+            </div>
+          </Field>
         </div>
 
-        {FIELDS[section.type].length > 0 && <div className="h-px bg-zinc-100" />}
+        {toggles.length > 0 && (
+          <div>
+            <div className="mb-1 text-[12px] font-medium text-zinc-600">Show</div>
+            {toggles.map((f) => (
+              <Toggle key={f.k} label={f.label} on={r[f.k] !== null && r[f.k] !== undefined}
+                onChange={(on) => onPatch({ [f.k]: on ? turnOn(f) : null })} />
+            ))}
+          </div>
+        )}
 
-        <div className="space-y-4">
-          {FIELDS[section.type].map((f) => (
-            <FieldEditor key={`${section.id}-${f.k}`} f={f} value={r[f.k] ?? null} onChange={(v) => onPatch({ [f.k]: v })} autoFocusImage={focusImage && f.kind === "image"} />
-          ))}
-        </div>
-        {section.type === "hero" || section.type === "image" ? (
-          <p className="flex items-start gap-1.5 text-[11.5px] leading-relaxed text-zinc-400">
-            <ImageIcon size={13} className="mt-0.5 shrink-0" /> Sections without an image hide the image slot when you export.
-          </p>
-        ) : null}
+        {lists.map((f) => {
+          const items = (r[f.k] as Record<string, unknown>[]) ?? [];
+          return f.kind === "items" ? (
+            <ListManager key={f.k} label={f.label} itemName={f.item} items={items}
+              title={(it) => String(it.title ?? it.value ?? "")} make={f.make} onChange={(v) => onPatch({ [f.k]: v })} />
+          ) : (
+            <ListManager key={f.k} label={f.label} itemName="link" items={items}
+              title={(it) => String(it.label ?? "")} make={() => link("Link")} onChange={(v) => onPatch({ [f.k]: v })} />
+          );
+        })}
+
+        <p className="rounded-lg bg-zinc-50 px-3 py-2.5 text-[11.5px] leading-relaxed text-zinc-500 ring-1 ring-zinc-100">
+          Edit text by clicking it in the email. Click a button, link or image there to change where it goes.
+        </p>
       </div>
     </div>
   );

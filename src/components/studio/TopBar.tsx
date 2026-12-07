@@ -96,9 +96,9 @@ export function TopBar({
         <div className="flex shrink-0 items-stretch">
           <button
             onClick={onCopyGmail}
-            className="rounded-l-full bg-[linear-gradient(90deg,#F555EA,#FF9BF8)] p-[1.5px] pr-0 transition hover:brightness-[1.03] active:brightness-95"
+            className="rounded-l-full bg-[linear-gradient(90deg,#F555EA_0%,#FFC8FC_50%,#F555EA_100%)] p-[2px] transition hover:brightness-[1.03] active:brightness-95"
           >
-            <span className="flex h-[29px] items-center gap-1 rounded-l-full bg-[linear-gradient(90deg,#FFE6FD,#FFF4FE)] pl-3.5 pr-3.5 text-[13px] text-zinc-900">
+            <span className="flex h-[28px] items-center gap-1 rounded-l-full bg-[radial-gradient(ellipse_at_center,#FFF6FE_0%,#FFD3FC_100%)] pl-3.5 pr-3.5 text-[13px] text-zinc-900">
               Copy for
               <img src="/brand/gmail.svg" alt="" width={14} height={11} className="ml-0.5 h-[11px] w-[14px]" />
               Gmail
@@ -107,9 +107,9 @@ export function TopBar({
           <Popover align="right" width={220} trigger={(open) => (
             <button
               onClick={open}
-              className="h-full rounded-r-full bg-[linear-gradient(90deg,#2F6FE4,#5C9BF5)] p-[1.5px] transition hover:brightness-[1.03] active:brightness-95"
+              className="h-full rounded-r-full bg-[linear-gradient(90deg,#557DF5_0%,#C8E3FF_50%,#0D72C5_100%)] p-[2px] transition hover:brightness-[1.03] active:brightness-95"
             >
-              <span className="flex h-[29px] items-center gap-1 rounded-r-full bg-[linear-gradient(90deg,#E4EEFF,#F1F6FF)] pl-3 pr-2.5 text-[13px] text-zinc-900">
+              <span className="flex h-[28px] items-center gap-1 rounded-r-full bg-[radial-gradient(ellipse_at_center,#F5FAFF_0%,#CDE4FF_100%)] pl-3 pr-2.5 text-[13px] text-zinc-900">
                 Export <ChevronDown size={14} />
               </span>
             </button>

@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Check, ChevronDown, Code2, Download, Layers, Mail, Monitor, Palette, Plus, Redo2, Smartphone, Sparkles, Undo2,
+  Check, ChevronDown, Code2, Download, Layers, Mail, Monitor, Redo2, Smartphone, Sparkles, Undo2,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -386,15 +386,6 @@ export function Studio() {
                 onRemove={(path) => commit((d) => removeByPath(d, path))}
                 onRerender={() => setRenderTick((t) => t + 1)}
               />
-            )}
-            {doc && busy !== "generate" && (
-              <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2">
-                <div className="pointer-events-auto flex items-center gap-1 rounded-xl bg-white/95 p-1 shadow-[0_8px_30px_-8px_rgba(0,0,0,.25)] ring-1 ring-zinc-200 backdrop-blur">
-                  <Button size="sm" variant="ghost" onClick={() => { setSelectedId(null); }}><Palette size={13} /> Style</Button>
-                  <Button size="sm" variant="ghost" onClick={() => addSection("text")}><Plus size={13} /> Text</Button>
-                  <Button size="sm" variant="ghost" onClick={() => { setLeftTab("ai"); }}><Sparkles size={13} className="text-brand-500" /> Ask AI</Button>
-                </div>
-              </div>
             )}
           </section>
 

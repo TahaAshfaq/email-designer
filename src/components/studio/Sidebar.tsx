@@ -2,7 +2,7 @@
 
 import {
   ArrowDown, ArrowUp, BarChart3, CalendarDays, Copy, GripVertical, Heading1, ImageIcon, LayoutGrid, LayoutTemplate,
-  Megaphone, Minus, MoreHorizontal, PanelBottom, PenLine, Plus, Quote, ShoppingBag, Sparkles, Trash2, Type, X,
+  Megaphone, Minus, MoreHorizontal, PanelBottom, PenLine, Plus, Quote, ShoppingBag, Sparkles, Trash2, Type,
 } from "lucide-react";
 import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { SECTION_LABELS, sectionSummary } from "@/lib/editor/ops";
@@ -210,7 +210,7 @@ export interface ChatTurn {
   error?: boolean;
 }
 
-const TIP_KEY = "aed.tip.sectionAi.v1";
+const SECTION_SUGGESTIONS = ["Make it shorter", "More premium", "Punchier headline", "Rewrite"];
 
 const SUGGESTIONS = ["Make it more premium", "Shorten it by half", "Make the CTA more prominent", "Use fewer sections", "Make it warmer and more personal", "Try a bold, colorful style"];
 
@@ -220,30 +220,37 @@ export function AiPanel({ turns, busy, onSend, selectedLabel }: { turns: ChatTur
   useEffect(() => {
     end.current?.scrollIntoView({ behavior: "smooth" });
   }, [turns.length, busy]);
-  // The "Ask AI to change this section" tip shows only until it is used or dismissed once.
-  const [tipSeen, setTipSeen] = useState(() => {
-    try { return localStorage.getItem(TIP_KEY) === "1"; } catch { return false; }
-  });
-  const dismissTip = () => {
-    setTipSeen(true);
-    try { localStorage.setItem(TIP_KEY, "1"); } catch {}
-  };
   const send = (t: string) => {
     if (!t.trim() || busy) return;
-    if (selectedLabel) dismissTip();
     onSend(t.trim());
     setV("");
   };
   return (
     <div className="flex h-full flex-col">
       <div className="scrollbar-thin flex-1 space-y-3 overflow-y-auto p-3">
+        {/* One getting-started card: whole-email ideas by default, section ideas once a section is selected. */}
         {turns.length === 0 && (
-          <div className="rounded-xl border border-zinc-200 bg-white p-3">
-            <div className="mb-1 flex items-center gap-1.5 text-[12.5px] font-semibold text-zinc-800"><Sparkles size={13} className="text-brand-500" /> Refine with AI</div>
-            <p className="text-[12px] leading-relaxed text-zinc-500">Describe a change in plain words. AI edits the existing design instead of starting over.</p>
+          <div
+            key={selectedLabel ? "section" : "email"}
+            className={cx(
+              "rise rounded-xl border p-3 transition-colors",
+              selectedLabel ? "border-brand-200/70 bg-gradient-to-b from-brand-50/80 to-white shadow-[0_1px_2px_rgba(79,70,229,.06)]" : "border-zinc-200 bg-white",
+            )}
+          >
+            <div className="mb-1 flex items-center gap-1.5 text-[12.5px] font-semibold text-zinc-800">
+              <Sparkles size={13} className="text-brand-500" /> {selectedLabel ? "Ask AI to change this section" : "Refine with AI"}
+            </div>
+            <p className="text-[12px] leading-relaxed text-zinc-500">
+              {selectedLabel
+                ? `What you type below changes only the ${selectedLabel.toLowerCase()}. Click outside it in the canvas to work on the whole email.`
+                : "Describe a change in plain words. AI edits the existing design instead of starting over. Select a section to change just that part."}
+            </p>
             <div className="mt-2.5 flex flex-wrap gap-1">
-              {SUGGESTIONS.map((s) => (
-                <button key={s} onClick={() => send(s)} disabled={busy} className="rounded-md bg-zinc-50 px-2 py-1 text-[11.5px] font-medium text-zinc-600 ring-1 ring-zinc-200 transition hover:bg-white hover:text-zinc-900">{s}</button>
+              {(selectedLabel ? SECTION_SUGGESTIONS : SUGGESTIONS).map((q) => (
+                <button key={q} type="button" onClick={() => send(q)} disabled={busy}
+                  className="rounded-md bg-white px-2 py-1 text-[11.5px] font-medium text-zinc-600 ring-1 ring-zinc-200 transition hover:text-zinc-900 hover:ring-zinc-300 disabled:opacity-50">
+                  {q}
+                </button>
               ))}
             </div>
           </div>
@@ -264,26 +271,6 @@ export function AiPanel({ turns, busy, onSend, selectedLabel }: { turns: ChatTur
         )}
         <div ref={end} />
       </div>
-      {selectedLabel && !tipSeen && (
-        <div className="rise mx-2.5 mb-2 rounded-xl border border-brand-200/70 bg-gradient-to-b from-brand-50/80 to-white p-2.5 shadow-[0_1px_2px_rgba(79,70,229,.06)]">
-          <div className="flex items-start gap-2">
-            <Sparkles size={14} className="mt-0.5 shrink-0 text-brand-500" />
-            <div className="flex-1 text-[12.5px] font-medium text-zinc-800">Ask AI to change this section</div>
-            <button onClick={dismissTip} aria-label="Dismiss tip" className="-mr-1 -mt-0.5 flex h-5 w-5 items-center justify-center rounded text-zinc-400 hover:bg-white hover:text-zinc-700">
-              <X size={13} />
-            </button>
-          </div>
-          <p className="mt-1 pl-[22px] text-[11.5px] leading-relaxed text-zinc-500">With a section selected, what you type below changes only that section.</p>
-          <div className="mt-2 flex flex-wrap gap-1 pl-[22px]">
-            {["Make it shorter", "More premium", "Punchier headline", "Rewrite"].map((q) => (
-              <button key={q} type="button" disabled={busy} onClick={() => send(q)}
-                className="rounded-md bg-white px-2 py-1 text-[11.5px] font-medium text-zinc-600 ring-1 ring-zinc-200 transition hover:text-zinc-900 hover:ring-zinc-300 disabled:opacity-50">
-                {q}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
       <form onSubmit={(e) => { e.preventDefault(); send(v); }} className="border-t border-zinc-200/80 p-2.5">
         {selectedLabel && <div className="mb-1.5 px-1 text-[11px] text-zinc-400">Editing: <span className="font-medium text-zinc-600">{selectedLabel}</span></div>}
         <div className="flex items-end gap-1.5 rounded-xl border border-zinc-200 bg-white p-1.5 shadow-[0_1px_2px_rgba(0,0,0,.03)] focus-within:border-brand-400 focus-within:ring-3 focus-within:ring-brand-500/15">

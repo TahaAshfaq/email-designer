@@ -36,6 +36,16 @@ body { font-family: var(--font-sans); font-feature-settings: "cv11", "ss01"; }
 @keyframes glow { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
 .glow { animation: glow 1.6s ease-in-out infinite; }
 
+/* Copy for Gmail / Export pill: press and the "copied" tick */
+.pill-press { transition: transform .15s cubic-bezier(.2,.7,.2,1), filter .15s ease; }
+.pill-press:hover { filter: brightness(1.03) saturate(1.05); }
+.pill-press:active { transform: scale(.96); filter: brightness(.97); }
+@keyframes tick-pop { 0% { transform: scale(.4); opacity: 0; } 60% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes tick-draw { from { stroke-dashoffset: 12; } to { stroke-dashoffset: 0; } }
+.tick-pop { animation: tick-pop .35s cubic-bezier(.2,.7,.2,1) both; }
+.tick-draw { stroke-dasharray: 12; animation: tick-draw .3s .15s ease-out both; }
+
 @media (prefers-reduced-motion: reduce) {
-  .skeleton, .rise, .glow { animation: none; }
+  .skeleton, .rise, .glow, .tick-pop, .tick-draw { animation: none; }
+  .pill-press:active { transform: none; }
 }

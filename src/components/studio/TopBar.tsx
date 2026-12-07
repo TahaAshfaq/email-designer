@@ -2,7 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element -- small static SVG icons from /public */
 import { ChevronDown, Code2, Download, Monitor, Smartphone } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MenuItem, Popover, cx } from "../ui";
 import type { Device } from "./Canvas";
 
@@ -42,10 +42,23 @@ export function TopBar({
   onRename: (name: string) => void;
   onNew: () => void;
   onBranding: () => void;
-  onCopyGmail: () => void;
+  /** Resolves true once the email is on the clipboard. */
+  onCopyGmail: () => Promise<boolean>;
   onCopyHtml: () => void;
   onDownload: () => void;
 }) {
+  const [copied, setCopied] = useState(false);
+  const [copiedKey, setCopiedKey] = useState(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  const copy = async () => {
+    if (!(await onCopyGmail())) return;
+    setCopiedKey((k) => k + 1); // replays the tick animation on repeat clicks
+    setCopied(true);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setCopied(false), 1800);
+  };
+
   return (
     <header
       style={{ fontFamily: "var(--font-poppins), var(--font-inter), system-ui, sans-serif" }}
@@ -94,23 +107,38 @@ export function TopBar({
       {/* right: Copy for Gmail | Export — one pill split in two, each half with its own gradient edge */}
       {hasDoc && (
         <div className="flex shrink-0 items-stretch">
+          {/* Each half draws 2px on its outer edges and 1px at the seam, so every edge reads as 2px. */}
           <button
-            onClick={onCopyGmail}
-            className="rounded-l-full bg-[linear-gradient(90deg,#F555EA_0%,#FFC8FC_50%,#F555EA_100%)] p-[2px] transition hover:brightness-[1.03] active:brightness-95"
+            onClick={copy}
+            aria-live="polite"
+            className="pill-press rounded-l-full bg-[linear-gradient(90deg,#F555EA_0%,#FFC8FC_50%,#F555EA_100%)] py-[2px] pl-[2px] pr-px"
           >
-            <span className="flex h-[28px] items-center gap-1 rounded-l-full bg-[radial-gradient(ellipse_at_center,#FFF6FE_0%,#FFD3FC_100%)] pl-3.5 pr-3.5 text-[13px] text-zinc-900">
-              Copy for
-              <img src="/brand/gmail.svg" alt="" width={14} height={11} className="ml-0.5 h-[11px] w-[14px]" />
-              Gmail
+            <span className="grid h-[28px] place-items-center rounded-l-full bg-[radial-gradient(ellipse_at_center,#FFF6FE_0%,#FFD3FC_100%)] pl-3.5 pr-3.5 text-[13px] text-zinc-900">
+              {/* Both labels share one grid cell so the button keeps its width while they swap. */}
+              <span className={cx("col-start-1 row-start-1 flex items-center gap-1 transition duration-200", copied ? "scale-90 opacity-0" : "opacity-100")}>
+                Copy for
+                <img src="/brand/gmail.svg" alt="" width={14} height={11} className="ml-0.5 h-[11px] w-[14px]" />
+                Gmail
+              </span>
+              <span className={cx("col-start-1 row-start-1 flex items-center gap-1.5 font-medium text-[#B0119F] transition duration-200", copied ? "opacity-100" : "pointer-events-none scale-90 opacity-0")}>
+                {copied && (
+                  <svg key={copiedKey} width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" className="tick-pop">
+                    <circle cx="8" cy="8" r="8" fill="#F555EA" />
+                    <path d="M4.6 8.3l2.2 2.2 4.6-4.8" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="tick-draw" />
+                  </svg>
+                )}
+                Copied
+              </span>
             </span>
           </button>
-          <Popover align="right" width={220} trigger={(open) => (
+          <Popover align="right" width={220} trigger={(open, isOpen) => (
             <button
               onClick={open}
-              className="h-full rounded-r-full bg-[linear-gradient(90deg,#557DF5_0%,#C8E3FF_50%,#0D72C5_100%)] p-[2px] transition hover:brightness-[1.03] active:brightness-95"
+              aria-expanded={isOpen}
+              className="pill-press h-full rounded-r-full bg-[linear-gradient(90deg,#557DF5_0%,#C8E3FF_50%,#0D72C5_100%)] py-[2px] pl-px pr-[2px]"
             >
               <span className="flex h-[28px] items-center gap-1 rounded-r-full bg-[radial-gradient(ellipse_at_center,#F5FAFF_0%,#CDE4FF_100%)] pl-3 pr-2.5 text-[13px] text-zinc-900">
-                Export <ChevronDown size={14} />
+                Export <ChevronDown size={14} className={cx("transition-transform duration-200 ease-out", isOpen && "rotate-180")} />
               </span>
             </button>
           )}>

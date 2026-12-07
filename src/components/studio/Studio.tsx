@@ -297,7 +297,7 @@ export function Studio() {
         onRename={setProjectName}
         onNew={() => { if (!doc || confirm("Start a new email? The current one will be cleared.")) { replaceDoc(null); setTurns([]); setSelectedId(null); setError(null); setProjectName(""); } }}
         onBranding={() => setBrandOpen(true)}
-        onCopyGmail={() => { copyForGmail().catch(() => flash("Couldn’t access the clipboard")); }}
+        onCopyGmail={async () => { try { await copyForGmail(); return true; } catch { flash("Couldn’t access the clipboard"); return false; } }}
         onCopyHtml={() => { copyHtml().catch(() => flash("Couldn’t access the clipboard")); }}
         onDownload={() => { download(); }}
       />

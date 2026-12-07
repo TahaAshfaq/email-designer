@@ -148,7 +148,7 @@ export function CommitInput({
   );
 }
 
-export function Popover({ trigger, children, align = "left", side = "bottom", width = 240 }: { trigger: (open: () => void) => ReactNode; children: (close: () => void) => ReactNode; align?: "left" | "right"; side?: "top" | "bottom"; width?: number }) {
+export function Popover({ trigger, children, align = "left", side = "bottom", width = 240 }: { trigger: (open: () => void, isOpen: boolean) => ReactNode; children: (close: () => void) => ReactNode; align?: "left" | "right"; side?: "top" | "bottom"; width?: number }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -164,7 +164,7 @@ export function Popover({ trigger, children, align = "left", side = "bottom", wi
   }, [open]);
   return (
     <div className="relative" ref={ref}>
-      {trigger(() => setOpen((o) => !o))}
+      {trigger(() => setOpen((o) => !o), open)}
       {open && (
         <div
           style={{ width }}

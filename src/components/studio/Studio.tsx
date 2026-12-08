@@ -246,7 +246,7 @@ export function Studio() {
     setTurns((t) => [...t, {
       role: "user",
       text: scope ? `${instruction} (${SECTION_LABELS[scope.type]})` : instruction,
-      media: attachments.map((a) => ({ url: a.url, video: a.kind === "video" })),
+      media: attachments.map((a) => ({ url: a.url, kind: a.kind, name: a.name })),
     }]);
     try {
       const r = await api<{ doc: EmailDoc }>("/api/generate", { mode: "edit", brand, doc, instruction, selectedId, attachments });

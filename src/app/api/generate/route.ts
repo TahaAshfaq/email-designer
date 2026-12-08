@@ -30,12 +30,14 @@ const Body = z.discriminatedUnion("mode", [
     selectedId: z.string().nullable(),
     /** Images or video posters the user attached (public https URLs from our uploads). */
     attachments: z.array(z.object({
-      kind: z.enum(["image", "video"]),
+      kind: z.enum(["image", "video", "file"]),
       name: z.string().max(300),
-      url: z.string().url().startsWith("https://"),
+      url: z.string().url().startsWith("https://").nullable(),
       link: z.string().url().nullable(),
       width: z.number().nullable(),
       height: z.number().nullable(),
+      /** Contents of a plain-text file (PDFs come by url). */
+      text: z.string().max(70_000).nullable().default(null),
     })).max(6).default([]),
   }),
 ]);
@@ -71,7 +73,13 @@ export async function POST(req: Request) {
       ? userMessage(body.input, brand)
       : editMessage(body.instruction, normalizeDoc(body.doc, brand), brand, body.selectedId, body.attachments);
   // Claude sees attached images (and video posters) so it can place them well and write alt text.
-  const images = body.mode === "edit" ? body.attachments.map((a) => ({ type: "image" as const, source: { type: "url" as const, url: a.url } })) : [];
+  // PDFs are passed as documents Claude reads; text files are included in the message itself.
+  const atts = body.mode === "edit" ? body.attachments : [];
+  const images = atts.flatMap((a): Anthropic.Beta.BetaContentBlockParam[] => {
+    if (!a.url) return [];
+    if (a.kind === "file") return [{ type: "document" as const, source: { type: "url" as const, url: a.url }, title: a.name }];
+    return [{ type: "image" as const, source: { type: "url" as const, url: a.url } }];
+  });
 
   const client = new Anthropic();
   const base = {

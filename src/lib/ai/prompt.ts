@@ -103,34 +103,45 @@ export function userMessage(input: GenerateInput, brand: Brand): string {
 
 /** Message for a conversational edit of an existing email. */
 export interface EditAttachment {
-  kind: "image" | "video";
+  kind: "image" | "video" | "file";
   name: string;
-  url: string;
+  url: string | null;
   link: string | null;
   width: number | null;
   height: number | null;
+  text?: string | null;
 }
 
 function attachmentsBlock(atts: EditAttachment[]): string {
   if (!atts.length) return "";
   const list = atts
     .map((a, i) =>
-      a.kind === "video"
+      a.kind === "file"
+        ? a.url
+          ? `${i + 1}. FILE "${a.name}" (PDF, attached above as a document). Public URL if the user wants to link to it: ${a.url}`
+          : `${i + 1}. FILE "${a.name}" (text, contents below)`
+        : a.kind === "video"
         ? `${i + 1}. VIDEO "${a.name}": poster image (a frame with a play button) ${a.url} ; the video plays at ${a.link}`
         : `${i + 1}. IMAGE "${a.name}"${a.width && a.height ? ` (${a.width}x${a.height})` : ""}: ${a.url}`,
     )
     .join("\n");
+  const texts = atts
+    .filter((a) => a.kind === "file" && a.text)
+    .map((a) => `<file name="${a.name.replace(/"/g, "'")}">\n${a.text}\n</file>`)
+    .join("\n");
   return `<attachments>
-The user attached these (shown to you above, in order):
+The user attached these (images, video posters and PDFs are shown to you above, in order):
 ${list}
-</attachments>
+</attachments>${texts ? `\n${texts}` : ""}
 How to use attachments:
 - Use each URL exactly as given. Never invent image URLs.
 - Put images where the instruction (or the selected section) calls for them: hero imageUrl (switch a "centered"/"left" hero to "image-top", "image-bottom" or "split" so the image shows), image section url, products items imageUrl, quote/signature avatarUrl for a headshot.
 - If the selected section has no image field (text, features, cta, stats…), add an "image" section right after it (variant "rounded", or "full" for wide photos) unless the instruction says otherwise.
 - Email apps can't play video. For a VIDEO, add or update an "image" section with url = the poster URL, link = the video URL, and a short caption like "▶ Watch: <title>". If it goes in a hero, use the poster as imageUrl and point the hero button or secondaryLink to the video ("Watch the video").
 - Write specific alt text from what you see in the image. Let the image content inform copy (product names, colours, the mood) when the instruction asks for it.
-- Several images for products → one products item each.`;
+- Several images for products → one products item each.
+- FILES (briefs, product sheets, price lists, notes, data) are source material: use their facts, names, prices, dates and wording to write the copy, and build sections from them (features, stats, products, event details) when the instruction asks. Never invent facts the file contradicts. Don't paste long passages; write email copy.
+- Only put a file's URL in the email when the user asks to link to it (e.g. a "Download the brochure" button pointing to the PDF URL).`;
 }
 
 export function editMessage(instruction: string, doc: EmailDoc, brand: Brand, selectedId: string | null, attachments: EditAttachment[] = []): string {

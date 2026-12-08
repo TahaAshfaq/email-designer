@@ -2,13 +2,13 @@
 
 import {
   ArrowDown, ArrowUp, BarChart3, CalendarDays, Copy, GripVertical, Heading1, ImageIcon, LayoutGrid, LayoutTemplate,
-  Link2, Loader2, Mail, Megaphone, Minus, MoreHorizontal, Paperclip, Upload, PanelBottom, PenLine, Plus, Quote, ShoppingBag, Sparkles, Trash2, Type, X,
+  FileText, Link2, Loader2, Mail, Megaphone, Minus, MoreHorizontal, Paperclip, Upload, PanelBottom, PenLine, Plus, Quote, ShoppingBag, Sparkles, Trash2, Type, X,
 } from "lucide-react";
 import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { SECTION_LABELS, sectionSummary } from "@/lib/editor/ops";
 import { EmailDoc, SectionType } from "@/lib/email/schema";
 import { MenuItem, Popover, cx } from "../ui";
-import { Attachment, AttachmentRef, VIDEO_LINK, toRef, uploadImage, uploadVideo, videoFromLink } from "@/lib/editor/attachments";
+import { Attachment, AttachmentRef, VIDEO_LINK, classify, extOf, readFile, toRef, uploadImage, uploadVideo, videoFromLink } from "@/lib/editor/attachments";
 
 export const SECTION_ICONS: Record<SectionType, ReactNode> = {
   header: <LayoutTemplate size={14} />,
@@ -210,7 +210,7 @@ export interface ChatTurn {
   text: string;
   error?: boolean;
   /** Thumbnails of what the user attached. */
-  media?: { url: string; video: boolean }[];
+  media?: { url: string | null; kind: "image" | "video" | "file"; name: string }[];
 }
 
 const SECTION_SUGGESTIONS = ["Make it shorter", "More premium", "Punchier headline", "Rewrite"];
@@ -234,13 +234,20 @@ export function AiPanel({ turns, busy, onSend, selectedLabel, selectedType = nul
   const addFiles = (files: FileList | File[]) => {
     for (const f of Array.from(files).slice(0, 6)) {
       const id = Math.random().toString(36).slice(2);
-      const video = f.type.startsWith("video/");
-      if (!video && !f.type.startsWith("image/")) continue;
-      const preview = video ? null : URL.createObjectURL(f);
-      const att: Attachment = { id, kind: video ? "video" : "image", name: f.name, preview, status: "uploading" };
+      const kind = classify(f);
+      const ext = extOf(f.name) || "file";
+      if (typeof kind !== "string") {
+        setAtts((xs) => [...xs, { id, kind: "file" as const, name: f.name, preview: null, ext, status: "error" as const, error: kind.error }].slice(-6));
+        continue;
+      }
+      const att: Attachment = { id, kind, name: f.name, preview: kind === "image" ? URL.createObjectURL(f) : null, ext, status: "uploading" };
       setAtts((xs) => [...xs, att].slice(-6));
-      (video ? uploadVideo(f, brandColor) : uploadImage(f))
-        .then((r) => patchAtt(id, { status: "ready", url: r.url, ...("link" in r ? { link: r.link, preview: r.preview } : { width: r.width, height: r.height }) }))
+      const job =
+        kind === "file" ? readFile(f).then((r) => ({ url: r.url, text: r.text }))
+        : kind === "video" ? uploadVideo(f, brandColor).then((r) => ({ url: r.url, link: r.link, preview: r.preview }))
+        : uploadImage(f).then((r) => ({ url: r.url, width: r.width, height: r.height }));
+      job
+        .then((r) => patchAtt(id, { status: "ready", ...r }))
         .catch((e: Error) => patchAtt(id, { status: "error", error: e.message }));
     }
   };
@@ -257,7 +264,8 @@ export function AiPanel({ turns, busy, onSend, selectedLabel, selectedType = nul
   }, [turns.length, busy]);
   const send = (t: string) => {
     if (busy || uploading) return;
-    const text = t.trim() || (ready.length ? `Use the attached ${ready.length === 1 ? (ready[0]!.kind === "video" ? "video" : "image") : "media"} here.` : "");
+    const only = ready.length === 1 ? ready[0]!.kind : null;
+    const text = t.trim() || (ready.length ? (only === "file" ? "Use the attached file for this." : `Use the attached ${only === "video" ? "video" : only === "image" ? "image" : "files"} here.`) : "");
     if (!text) return;
     onSend(text, ready.map(toRef));
     setV("");
@@ -299,12 +307,18 @@ export function AiPanel({ turns, busy, onSend, selectedLabel, selectedType = nul
               t.role === "user" ? "rounded-br-md bg-zinc-900 text-white" : t.error ? "rounded-bl-md bg-red-50 text-red-700 ring-1 ring-red-100" : "rounded-bl-md bg-white text-zinc-700 ring-1 ring-zinc-200")}>
               {t.media && t.media.length > 0 && (
                 <div className="mb-1.5 flex flex-wrap gap-1">
-                  {t.media.map((m) => (
-                    <span key={m.url} className="relative block h-10 w-10 overflow-hidden rounded-md ring-1 ring-white/20">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={m.url} alt="" className="h-full w-full object-cover" />
-                    </span>
-                  ))}
+                  {t.media.map((m, mi) =>
+                    m.kind === "file" ? (
+                      <span key={mi} className="inline-flex h-10 max-w-full items-center gap-1.5 rounded-md bg-white/10 px-2 text-[11.5px] ring-1 ring-white/20">
+                        <FileText size={13} className="shrink-0 text-white/70" /><span className="truncate">{m.name}</span>
+                      </span>
+                    ) : (
+                      <span key={mi} className="relative block h-10 w-10 overflow-hidden rounded-md ring-1 ring-white/20">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={m.url ?? ""} alt="" className="h-full w-full object-cover" />
+                      </span>
+                    ),
+                  )}
                 </div>
               )}
               {t.text}
@@ -323,12 +337,12 @@ export function AiPanel({ turns, busy, onSend, selectedLabel, selectedType = nul
         onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDragging(true); } }}
         onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragging(false); }}
         onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); addFiles(e.dataTransfer.files); } setDragging(false); }}>
-        <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm,video/quicktime" multiple hidden
+        <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm,video/quicktime,application/pdf,.pdf,.txt,.md,.csv,.tsv,.json,.html,.xml,.yaml,.yml,.doc,.docx,.ppt,.pptx,.xls,.xlsx" multiple hidden
           onChange={(e) => { if (e.target.files) addFiles(e.target.files); e.target.value = ""; }} />
         <div className={cx("relative rounded-xl border bg-white p-1.5 shadow-[0_1px_2px_rgba(0,0,0,.03)] focus-within:border-brand-400 focus-within:ring-3 focus-within:ring-brand-500/15", dragging ? "border-brand-400 ring-3 ring-brand-500/15" : "border-zinc-200")} data-dragging={dragging || undefined}>
           {dragging && (
             <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center rounded-xl bg-brand-50/90 text-[12.5px] font-medium text-brand-700">
-              <span className="flex items-center gap-1.5"><Upload size={14} /> Drop images or videos</span>
+              <span className="flex items-center gap-1.5"><Upload size={14} /> Drop images, videos or files</span>
             </div>
           )}
 
@@ -360,13 +374,28 @@ export function AiPanel({ turns, busy, onSend, selectedLabel, selectedType = nul
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={a.preview} alt={a.name} className={cx("h-full w-full object-cover", a.status === "uploading" && "opacity-50")} />
                   )}
-                  {!a.preview && a.status !== "error" && <Link2 size={14} className="absolute inset-0 m-auto text-zinc-400" />}
+                  {a.kind === "file" && (
+                    <span className={cx("absolute inset-0 flex flex-col items-center justify-center gap-0.5", a.status === "uploading" && "opacity-40")}>
+                      <FileText size={16} className={a.status === "error" ? "text-red-400" : "text-zinc-500"} />
+                      <span className={cx("max-w-[44px] truncate text-[8.5px] font-semibold uppercase tracking-wide", a.status === "error" ? "text-red-500" : "text-zinc-500")}>{a.ext}</span>
+                    </span>
+                  )}
+                  {!a.preview && a.kind !== "file" && a.status !== "error" && <Link2 size={14} className="absolute inset-0 m-auto text-zinc-400" />}
                   {a.status === "uploading" && <Loader2 size={16} className="absolute inset-0 m-auto animate-spin text-zinc-600" />}
-                  {a.status === "error" && <span className="absolute inset-0 grid place-items-center px-0.5 text-center text-[9px] font-medium leading-tight text-red-600">Failed</span>}
+                  {a.status === "error" && a.kind !== "file" && <span className="absolute inset-0 grid place-items-center px-0.5 text-center text-[9px] font-medium leading-tight text-red-600">Failed</span>}
                   <button type="button" onClick={() => setAtts((xs) => xs.filter((x) => x.id !== a.id))} aria-label={`Remove ${a.name}`}
                     className="absolute right-0.5 top-0.5 grid h-4 w-4 place-items-center rounded-full bg-zinc-900/75 text-white opacity-0 transition group-hover:opacity-100 focus:opacity-100">
                     <X size={9} strokeWidth={3} />
                   </button>
+                </div>
+              ))}
+            </div>
+          )}
+          {atts.some((a) => a.status === "error") && (
+            <div className="space-y-0.5 px-1 pb-1" data-testid="ai-attach-errors">
+              {atts.filter((a) => a.status === "error").map((a) => (
+                <div key={a.id} className="truncate text-[11px] text-red-600" title={`${a.name}: ${a.error}`}>
+                  <span className="font-medium">{a.name}</span> · {a.error}
                 </div>
               ))}
             </div>
@@ -394,21 +423,21 @@ export function AiPanel({ turns, busy, onSend, selectedLabel, selectedType = nul
               if (VIDEO_LINK.test(t)) { e.preventDefault(); addLink(t); }
             }}
             rows={2}
-            placeholder={selectedLabel ? `Ask AI to change the ${selectedLabel.toLowerCase()}…` : "Describe a change, or attach images…"}
+            placeholder={selectedLabel ? `Ask AI to change the ${selectedLabel.toLowerCase()}…` : "Describe a change, or attach files…"}
             // Grows with the text up to a limit, then scrolls.
             className="scrollbar-thin block max-h-32 min-h-[44px] w-full resize-none bg-transparent px-1.5 py-1 text-[13px] leading-relaxed [field-sizing:content] placeholder:text-zinc-400 focus:outline-none"
           />
           {/* Toolbar: attach on the left, send on the right. */}
           <div className="flex items-center justify-between gap-2 pt-1">
             <Popover side="top" align="left" width={200} trigger={(open, isOpen) => (
-              <button type="button" onClick={open} aria-label="Attach images or video" title="Attach images or video" aria-expanded={isOpen}
+              <button type="button" onClick={open} aria-label="Attach images, video or files" title="Attach images, video or files" aria-expanded={isOpen}
                 className={cx("flex h-7 items-center gap-1.5 rounded-lg px-2 text-[12px] font-medium transition", isOpen ? "bg-zinc-100 text-zinc-900" : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800")}>
                 <Paperclip size={14} /> Attach
               </button>
             )}>
               {(close) => (
                 <>
-                  <MenuItem icon={<Upload size={14} />} onClick={() => { close(); fileInput.current?.click(); }}>Image or video</MenuItem>
+                  <MenuItem icon={<Upload size={14} />} onClick={() => { close(); fileInput.current?.click(); }}>Image, video or file</MenuItem>
                   <MenuItem icon={<Link2 size={14} />} onClick={() => { close(); setLinkOpen(true); }}>Video link</MenuItem>
                 </>
               )}

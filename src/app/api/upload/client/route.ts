@@ -2,7 +2,7 @@ import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { NextResponse } from "next/server";
 
 /**
- * Token route for direct browser-to-Blob uploads. Video files are too large to pass through
+ * Token route for direct browser-to-Blob uploads (videos and PDFs). Video files are too large to pass through
  * a server function (4.5 MB request limit), so the browser uploads them straight to Blob.
  */
 export async function POST(req: Request) {
@@ -16,7 +16,7 @@ export async function POST(req: Request) {
       request: req,
       body,
       onBeforeGenerateToken: async () => ({
-        allowedContentTypes: ["video/mp4", "video/webm", "video/quicktime"],
+        allowedContentTypes: ["video/mp4", "video/webm", "video/quicktime", "application/pdf"],
         maximumSizeInBytes: 100 * 1024 * 1024,
         addRandomSuffix: true,
       }),

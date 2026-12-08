@@ -172,12 +172,19 @@ export function BrandDialog({ brand, onSave, onClose }: { brand: Brand; onSave: 
                 <div className="text-[13px] font-semibold text-zinc-800">Colors</div>
                 <div className="text-[11.5px] text-zinc-500">{mode === "light" ? "Used in every email." : "Used when someone reads your email in dark mode."}</div>
               </div>
-              <div className="w-[176px]">
-                <Segmented value={mode} onChange={setMode} options={[
-                  { value: "light", label: <><Sun size={13} /> Light</> },
-                  { value: "dark", label: <><Moon size={13} /> Dark</> },
-                ]} />
-              </div>
+              {b.darkEnabled ? (
+                <div className="w-[176px]">
+                  <Segmented value={mode} onChange={setMode} options={[
+                    { value: "light", label: <><Sun size={13} /> Light</> },
+                    { value: "dark", label: <><Moon size={13} /> Dark</> },
+                  ]} />
+                </div>
+              ) : (
+                <button type="button" onClick={() => { set("darkEnabled", true); setMode("dark"); }}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-[12.5px] font-medium text-zinc-700 shadow-[0_1px_2px_rgba(0,0,0,.03)] transition hover:border-zinc-300 hover:text-zinc-900">
+                  <Moon size={13} /> Set up dark mode
+                </button>
+              )}
             </div>
             <div className="grid gap-4 sm:grid-cols-[1fr_200px]">
               <div className="space-y-0.5">
@@ -188,6 +195,12 @@ export function BrandDialog({ brand, onSave, onClose }: { brand: Brand; onSave: 
               <div className="sm:pt-1.5">
                 <TokenPreview b={b} mode={mode} />
                 <p className="mt-2 text-[11px] leading-snug text-zinc-400">Preview of your {mode} colors.</p>
+                {mode === "dark" && (
+                  <button type="button" onClick={() => { set("darkEnabled", false); setMode("light"); }}
+                    className="mt-2 text-[11.5px] font-medium text-zinc-500 transition hover:text-red-600">
+                    Remove dark mode
+                  </button>
+                )}
               </div>
             </div>
           </section>

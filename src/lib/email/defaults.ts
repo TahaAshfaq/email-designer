@@ -35,6 +35,7 @@ export const DEFAULT_BRAND: Brand = {
   accentColor: "#F59E0B",
   inkColor: "#0F172A",
   canvasColor: "#F4F4F5",
+  darkEnabled: false,
   dark: {
     primaryColor: "#818CF8",
     secondaryColor: "#A78BFA",
@@ -214,6 +215,7 @@ export function normalizeBrand(raw: unknown): Brand {
     accentColor: hexOr(r.accentColor, D.accentColor),
     inkColor: hexOr(r.inkColor, D.inkColor),
     canvasColor: hexOr(r.canvasColor, D.canvasColor),
+    darkEnabled: r.darkEnabled === true,
     dark: {
       primaryColor: hexOr(d.primaryColor, D.dark.primaryColor),
       secondaryColor: hexOr(d.secondaryColor, D.dark.secondaryColor),

@@ -231,6 +231,8 @@ export const Brand = z.object({
   accentColor: z.string(),
   inkColor: z.string(),
   canvasColor: z.string(),
+  /** Whether the brand has set up dark mode colours. Off by default. */
+  darkEnabled: z.boolean(),
   /** Dark mode colours, plus the card colour emails sit on in dark mode. */
   dark: ColorTokens.extend({ surfaceColor: z.string() }),
   headingFont: FontId,

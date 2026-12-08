@@ -39,12 +39,14 @@ function ProjectName({ value, onRename }: { value: string; onRename: (v: string)
 }
 
 export function TopBar({
-  className, hasDoc, device, onDevice, dark, onDark, projectName, onRename, onNew, onBranding, onCopyGmail, onCopyHtml, onDownload,
+  className, hasDoc, device, onDevice, darkAvailable, dark, onDark, projectName, onRename, onNew, onBranding, onCopyGmail, onCopyHtml, onDownload,
 }: {
   className?: string;
   hasDoc: boolean;
   device: Device;
   onDevice: (d: Device) => void;
+  /** Show the light/dark preview switch: only when the brand has dark mode colours. */
+  darkAvailable: boolean;
   dark: boolean;
   onDark: (dark: boolean) => void;
   projectName: string;
@@ -82,19 +84,41 @@ export function TopBar({
       </button>
       <span className="h-5 w-px shrink-0 bg-zinc-200" aria-hidden="true" />
       {hasDoc && <ProjectName value={projectName} onRename={onRename} />}
-      <button
-        onClick={onBranding}
-        className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 text-[13px] text-zinc-800 transition hover:border-zinc-300 hover:bg-white"
-      >
-        <img src="/brand/branding-icon.svg" alt="" width={16} height={16} className="h-4 w-4" />
-        Branding
-      </button>
+      {/* Branding, with the light/dark preview switch joined on when the brand has dark mode colours. */}
+      <div className="flex h-8 shrink-0 items-stretch rounded-lg border border-zinc-200 bg-zinc-50 transition hover:border-zinc-300">
+        <button
+          onClick={onBranding}
+          className={cx("flex items-center gap-1.5 px-2.5 text-[13px] text-zinc-800 transition hover:bg-white", darkAvailable ? "rounded-l-[7px]" : "rounded-[7px]")}
+        >
+          <img src="/brand/branding-icon.svg" alt="" width={16} height={16} className="h-4 w-4" />
+          Branding
+        </button>
+        {darkAvailable && hasDoc && (
+          <div className="flex items-center gap-0.5 border-l border-zinc-200 px-0.5" role="group" aria-label="Preview mode">
+            {([[false, <Sun key="l" size={13} />, "Light mode preview"], [true, <Moon key="d" size={13} />, "Dark mode preview"]] as const).map(([isDark, icon, label]) => (
+              <button
+                key={label}
+                onClick={() => onDark(isDark)}
+                aria-pressed={dark === isDark}
+                aria-label={label}
+                title={label}
+                className={cx(
+                  "flex h-6 w-7 items-center justify-center rounded-md transition",
+                  dark === isDark ? "bg-white text-zinc-900 shadow-[0_1px_2px_rgba(0,0,0,.1)]" : "text-zinc-500 hover:text-zinc-800",
+                )}
+              >
+                {icon}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
 
       <div className="flex-1" />
 
       {/* centre: device toggle */}
       {hasDoc && (
-        <div className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-2 md:flex">
+        <div className="absolute left-1/2 hidden -translate-x-1/2 md:block">
           <div className="flex rounded-lg bg-zinc-100 p-0.5">
             {(["desktop", "mobile"] as const).map((d) => (
               <button
@@ -107,24 +131,6 @@ export function TopBar({
                 )}
               >
                 {d === "desktop" ? <Monitor size={13} /> : <Smartphone size={13} />} {d === "desktop" ? "Desktop" : "Mobile"}
-              </button>
-            ))}
-          </div>
-          {/* Preview the email in light or dark mode (uses the brand's dark colours). */}
-          <div className="flex rounded-lg bg-zinc-100 p-0.5">
-            {([[false, <Sun key="l" size={13} />, "Light mode preview"], [true, <Moon key="d" size={13} />, "Dark mode preview"]] as const).map(([isDark, icon, label]) => (
-              <button
-                key={label}
-                onClick={() => onDark(isDark)}
-                aria-pressed={dark === isDark}
-                aria-label={label}
-                title={label}
-                className={cx(
-                  "flex h-7 w-8 items-center justify-center rounded-md transition",
-                  dark === isDark ? "bg-white text-zinc-900 shadow-[0_1px_2px_rgba(0,0,0,.08)]" : "text-zinc-500 hover:text-zinc-800",
-                )}
-              >
-                {icon}
               </button>
             ))}
           </div>

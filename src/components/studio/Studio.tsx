@@ -161,7 +161,7 @@ export function Studio() {
     const id = ++reqId.current;
     const t = setTimeout(async () => {
       try {
-        const r = await api<{ html: string }>("/api/render", { doc, brand, editable: true, dark: darkPreview });
+        const r = await api<{ html: string }>("/api/render", { doc, brand, editable: true, dark: darkPreview && brand.darkEnabled });
         if (id === reqId.current) setHtml(injectPreview(r.html, labels, selectedId));
       } catch (e) {
         if (id === reqId.current) setError((e as Error).message);
@@ -294,7 +294,8 @@ export function Studio() {
         hasDoc={!!doc}
         device={device}
         onDevice={setDevice}
-        dark={darkPreview}
+        darkAvailable={brand.darkEnabled}
+        dark={darkPreview && brand.darkEnabled}
         onDark={setDarkPreview}
         projectName={projectName}
         onRename={setProjectName}

@@ -98,6 +98,19 @@ export const SECTION_LABELS: Record<Section["type"], string> = {
   footer: "Footer",
 };
 
+/**
+ * A section's name for the user: "Hero section", or "Text section 2" when the email has
+ * more than one of that type (numbered top to bottom; the first has no number).
+ */
+export function sectionName(doc: EmailDoc, id: string): string | null {
+  const s = doc.sections.find((x) => x.id === id);
+  if (!s) return null;
+  const same = doc.sections.filter((x) => x.type === s.type);
+  const n = same.findIndex((x) => x.id === id) + 1;
+  const base = `${SECTION_LABELS[s.type]} section`;
+  return same.length > 1 && n > 1 ? `${base} ${n}` : base;
+}
+
 export function sectionSummary(s: Section): string {
   const pick = (v: unknown) => (typeof v === "string" && v.trim() ? v : null);
   const r = s as unknown as Record<string, unknown>;

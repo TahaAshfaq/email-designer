@@ -217,9 +217,9 @@ const SECTION_SUGGESTIONS = ["Make it shorter", "More premium", "Punchier headli
 
 const SUGGESTIONS = ["Make it more premium", "Shorten it by half", "Make the CTA more prominent", "Use fewer sections", "Make it warmer and more personal", "Try a bold, colorful style"];
 
-export function AiPanel({ turns, busy, onSend, selectedLabel, selectedType = null, onClearSelection, brandColor = "#4F46E5" }: {
+export function AiPanel({ turns, busy, onSend, selectedLabel, onClearSelection, brandColor = "#4F46E5" }: {
   turns: ChatTurn[]; busy: boolean; onSend: (t: string, attachments: AttachmentRef[]) => void; selectedLabel: string | null;
-  selectedType?: SectionType | null; onClearSelection?: () => void; brandColor?: string;
+  onClearSelection?: () => void; brandColor?: string;
 }) {
   const [v, setV] = useState("");
   const [atts, setAtts] = useState<Attachment[]>([]);
@@ -349,8 +349,7 @@ export function AiPanel({ turns, busy, onSend, selectedLabel, selectedType = nul
           {/* What the AI will change: the selected section, or the whole email. */}
           <div className="flex items-center gap-1.5 px-1 pb-1 pt-0.5">
             {selectedLabel ? (
-              <span data-testid="ai-scope" className="inline-flex items-center gap-1 rounded-md bg-brand-50 py-0.5 pl-1.5 pr-0.5 text-[11.5px] font-medium text-brand-700 ring-1 ring-inset ring-brand-200">
-                <span className="text-brand-500 [&_svg]:h-3 [&_svg]:w-3">{selectedType ? SECTION_ICONS[selectedType] : null}</span>
+              <span data-testid="ai-scope" className="inline-flex items-center gap-1 rounded-md bg-brand-50 py-0.5 pl-2 pr-0.5 text-[11.5px] font-medium text-brand-700 ring-1 ring-inset ring-brand-200">
                 {selectedLabel}
                 {onClearSelection && (
                   <button type="button" onClick={onClearSelection} aria-label="Edit the whole email instead" title="Edit the whole email instead"
@@ -423,7 +422,7 @@ export function AiPanel({ turns, busy, onSend, selectedLabel, selectedType = nul
               if (VIDEO_LINK.test(t)) { e.preventDefault(); addLink(t); }
             }}
             rows={2}
-            placeholder={selectedLabel ? `Ask AI to change the ${selectedLabel.toLowerCase()}…` : "Describe a change, or attach files…"}
+            placeholder={selectedLabel ? "Describe the change…" : "Describe a change, or attach files…"}
             // Grows with the text up to a limit, then scrolls.
             className="scrollbar-thin block max-h-32 min-h-[44px] w-full resize-none bg-transparent px-1.5 py-1 text-[13px] leading-relaxed [field-sizing:content] placeholder:text-zinc-400 focus:outline-none"
           />

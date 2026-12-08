@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  SECTION_LABELS, duplicateSection, removeByPath, insertSection, moveSection, moveSectionTo, removeSection, setByPath, updateSection,
+  duplicateSection, sectionName, removeByPath, insertSection, moveSection, moveSectionTo, removeSection, setByPath, updateSection,
 } from "@/lib/editor/ops";
 import { injectPreview } from "@/lib/editor/previewScript";
 import { DEFAULT_BRAND, newSection, normalizeBrand, normalizeDoc } from "@/lib/email/defaults";
@@ -171,7 +171,7 @@ export function Studio() {
   const redo = useCallback(() => setHist((h) => (h.future.length && h.present ? { past: [...h.past, h.present], present: h.future[0]!, future: h.future.slice(1) } : h)), []);
 
   // ---------- live render ----------
-  const labels = useMemo(() => Object.fromEntries((doc?.sections ?? []).map((s) => [s.id, SECTION_LABELS[s.type]])), [doc]);
+  const labels = useMemo(() => Object.fromEntries((doc?.sections ?? []).map((s) => [s.id, sectionName(doc!, s.id)!])), [doc]);
   const reqId = useRef(0);
   useEffect(() => {
     if (!doc) { setHtml(null); return; }
@@ -237,7 +237,7 @@ export function Studio() {
     if (!doc) return;
     const scope = selectedId ? doc.sections.find((s) => s.id === selectedId) : null;
     confirmRun({
-      action: scope ? `Change the ${SECTION_LABELS[scope.type].toLowerCase()} section with AI` : "Change the email with AI",
+      action: scope ? `Change the ${sectionName(doc, scope.id)!.toLowerCase()} with AI` : "Change the email with AI",
       detail: attachments.length ? `${instruction} (with ${attachments.length} attachment${attachments.length === 1 ? "" : "s"})` : instruction,
       model: aiInfo?.label ?? null,
       estimate: aiInfo?.estimate.edit ?? "varies by model",
@@ -252,7 +252,7 @@ export function Studio() {
     const scope = selectedId ? doc.sections.find((s) => s.id === selectedId) : null;
     setTurns((t) => [...t, {
       role: "user",
-      text: scope ? `${instruction} (${SECTION_LABELS[scope.type]})` : instruction,
+      text: scope ? `${instruction} (${sectionName(doc, scope.id)})` : instruction,
       media: attachments.map((a) => ({ url: a.url, kind: a.kind, name: a.name })),
     }]);
     try {
@@ -377,7 +377,7 @@ export function Studio() {
                 />
               )}
               {doc && leftTab === "ai" && (
-                <AiPanel turns={turns} busy={busy === "edit"} onSend={aiEdit} selectedLabel={selected ? SECTION_LABELS[selected.type] : null} selectedType={selected?.type ?? null} onClearSelection={() => setSelectedId(null)} brandColor={doc.theme.primaryColor ?? brand.primaryColor} />
+                <AiPanel turns={turns} busy={busy === "edit"} onSend={aiEdit} selectedLabel={selected ? sectionName(doc, selected.id) : null} onClearSelection={() => setSelectedId(null)} brandColor={doc.theme.primaryColor ?? brand.primaryColor} />
               )}
             </div>
           </aside>

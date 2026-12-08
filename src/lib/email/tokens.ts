@@ -84,11 +84,56 @@ export interface Tokens {
     h1: number; h1Line: number; h1Weight: number; h1Tracking: string;
     h2: number; h2Weight: number; h2Tracking: string;
     h3: number; body: number; bodyLine: number; lead: number; small: number;
-    eyebrowCase: "uppercase" | "none"; eyebrowTracking: string; eyebrowStyle: "text" | "pill";
+    eyebrowCase: "uppercase" | "none"; eyebrowTracking: string; eyebrowStyle: EyebrowStyle;
+    headingCase: "uppercase" | "none";
   };
   space: { compact: number; normal: number; spacious: number; x: number };
+  /** The decoration side of the style recipe. */
+  style: StyleDecor;
+  /** Monospace stack (Tech style labels). */
+  monoFont: string;
   palette: (bg: SectionBackground) => Palette;
 }
+
+export type EyebrowStyle = "text" | "pill" | "bar" | "mono" | "rule" | "plain";
+
+export interface StyleDecor {
+  /** Filled buttons, or outlined ones (Elegant). */
+  button: "filled" | "outline";
+  buttonCase: "uppercase" | "none";
+  buttonSize: "md" | "sm";
+  /** Icon chips: soft rounded square, circle, square, or outlined square. */
+  chip: "soft" | "circle" | "square" | "outline";
+  /** Border drawn around the email card, in px (0 = none). */
+  cardBorder: number;
+  cardBorderStrong: boolean;
+  /** Hairline rules between sections that share a background. */
+  rules: boolean;
+}
+
+interface Recipe {
+  h1: number; h1Line: number; h1Weight: number; h1Tracking: string;
+  h2: number; h2Weight: number; h2Tracking: string;
+  body: number; bodyLine: number; lead: number;
+  eyebrowStyle: EyebrowStyle; eyebrowTracking: string;
+  headingCase: "uppercase" | "none";
+  spaceScale: number; x: number;
+  decor: StyleDecor;
+}
+
+const decor = (d: Partial<StyleDecor>): StyleDecor => ({ button: "filled", buttonCase: "none", buttonSize: "md", chip: "soft", cardBorder: 0, cardBorderStrong: false, rules: false, ...d });
+
+/** Each style is a full recipe: type scale, spacing, and decoration. The brand's colours and fonts stay. */
+export const RECIPES: Record<EmailDoc["theme"]["preset"], Recipe> = {
+  minimal: { h1: 34, h1Line: 1.15, h1Weight: 650, h1Tracking: "-0.025em", h2: 24, h2Weight: 650, h2Tracking: "-0.015em", body: 16, bodyLine: 1.65, lead: 19, eyebrowStyle: "text", eyebrowTracking: "0.12em", headingCase: "none", spaceScale: 1.1, x: 44, decor: decor({}) },
+  bold: { h1: 50, h1Line: 1.02, h1Weight: 800, h1Tracking: "-0.04em", h2: 32, h2Weight: 800, h2Tracking: "-0.025em", body: 17, bodyLine: 1.6, lead: 20, eyebrowStyle: "pill", eyebrowTracking: "0.1em", headingCase: "none", spaceScale: 1.15, x: 40, decor: decor({ chip: "circle" }) },
+  editorial: { h1: 42, h1Line: 1.1, h1Weight: 500, h1Tracking: "-0.015em", h2: 27, h2Weight: 500, h2Tracking: "-0.01em", body: 17, bodyLine: 1.75, lead: 20, eyebrowStyle: "text", eyebrowTracking: "0.2em", headingCase: "none", spaceScale: 1.05, x: 60, decor: decor({ chip: "outline", rules: true }) },
+  playful: { h1: 38, h1Line: 1.1, h1Weight: 800, h1Tracking: "-0.02em", h2: 26, h2Weight: 750, h2Tracking: "-0.01em", body: 16, bodyLine: 1.65, lead: 19, eyebrowStyle: "pill", eyebrowTracking: "0.08em", headingCase: "none", spaceScale: 1, x: 40, decor: decor({ chip: "circle" }) },
+  classic: { h1: 32, h1Line: 1.2, h1Weight: 700, h1Tracking: "-0.01em", h2: 23, h2Weight: 700, h2Tracking: "-0.005em", body: 16, bodyLine: 1.6, lead: 18, eyebrowStyle: "bar", eyebrowTracking: "0.1em", headingCase: "none", spaceScale: 0.9, x: 36, decor: decor({ chip: "square", cardBorder: 1, buttonCase: "uppercase" }) },
+  elegant: { h1: 30, h1Line: 1.3, h1Weight: 400, h1Tracking: "0.14em", h2: 20, h2Weight: 400, h2Tracking: "0.14em", body: 16, bodyLine: 1.8, lead: 18, eyebrowStyle: "rule", eyebrowTracking: "0.32em", headingCase: "uppercase", spaceScale: 1.35, x: 56, decor: decor({ button: "outline", buttonCase: "uppercase", chip: "outline", rules: true }) },
+  tech: { h1: 36, h1Line: 1.1, h1Weight: 700, h1Tracking: "-0.035em", h2: 25, h2Weight: 700, h2Tracking: "-0.025em", body: 15, bodyLine: 1.6, lead: 18, eyebrowStyle: "mono", eyebrowTracking: "0.06em", headingCase: "none", spaceScale: 0.9, x: 36, decor: decor({ chip: "outline", cardBorder: 2, cardBorderStrong: true }) },
+  personal: { h1: 26, h1Line: 1.25, h1Weight: 650, h1Tracking: "-0.015em", h2: 20, h2Weight: 650, h2Tracking: "-0.01em", body: 16, bodyLine: 1.7, lead: 17, eyebrowStyle: "plain", eyebrowTracking: "0", headingCase: "none", spaceScale: 0.75, x: 32, decor: decor({ buttonSize: "sm" }) },
+};
 
 export interface TokenOptions {
   /** Use the brand's dark mode colours (editor preview of the email in dark mode). */
@@ -100,16 +145,25 @@ export function makeTokens(doc: EmailDoc, brand: Brand, opts: TokenOptions = {})
   const white = "#FFFFFF";
   const dark = !!opts.dark;
   const D = brand.dark;
+  const R = RECIPES[t.preset] ?? RECIPES.minimal;
 
   // Colour tokens. Per-email overrides apply to the light version; dark mode uses the brand's dark set.
   const primary = dark ? D.primaryColor : (t.primaryColor ?? brand.primaryColor);
   const secondary = dark ? D.secondaryColor : brand.secondaryColor;
   const accent = dark ? D.accentColor : (t.accentColor ?? brand.accentColor);
   const ink = dark ? D.inkColor : brand.inkColor; // main text colour
-  const surface = dark ? D.surfaceColor : white; // the email card
+  // The email card. Editorial and Elegant use a warm paper white.
+  const surface = dark ? D.surfaceColor : t.preset === "editorial" ? "#FFFDF8" : t.preset === "elegant" ? "#FBF8F3" : white;
   let canvas = dark ? D.canvasColor : (t.canvasColor ?? brand.canvasColor);
-  if (!dark && !t.canvasColor && t.preset === "editorial") canvas = mix(canvas, "#F3EBDD", 0.55);
-  if (!dark && !t.canvasColor && t.preset === "playful") canvas = mix(secondary, white, 0.9);
+  if (!t.canvasColor) {
+    if (dark) {
+      if (t.preset === "elegant" || t.preset === "tech") canvas = mix(canvas, "#000000", 0.4);
+    } else if (t.preset === "editorial") canvas = mix(canvas, "#F3EBDD", 0.55);
+    else if (t.preset === "playful") canvas = mix(secondary, white, 0.9);
+    else if (t.preset === "classic") canvas = mix(canvas, "#D9DDE3", 0.5);
+    else if (t.preset === "elegant") canvas = mix(brand.inkColor, "#000000", 0.55);
+    else if (t.preset === "tech") canvas = mix(canvas, "#E9EBEF", 0.6);
+  }
   if (t.layout === "full" && !t.canvasColor) canvas = surface;
 
   // Text colours to choose between on any background: the light-mode ink and a light text colour.
@@ -119,22 +173,18 @@ export function makeTokens(doc: EmailDoc, brand: Brand, opts: TokenOptions = {})
   const radius = { sharp: 0, soft: 10, round: 18 }[t.corners];
   const buttonRadius = { pill: "999px", rounded: `${Math.max(6, Math.min(radius, 10))}px`, square: "0px" }[t.buttonShape];
 
-  const presetType = {
-    minimal: { h1: 34, h1Line: 1.15, h1Weight: 650, h1Tracking: "-0.025em", h2: 24, h2Weight: 650, h2Tracking: "-0.015em", eyebrowStyle: "text" as const },
-    bold: { h1: 44, h1Line: 1.05, h1Weight: 800, h1Tracking: "-0.035em", h2: 28, h2Weight: 800, h2Tracking: "-0.02em", eyebrowStyle: "pill" as const },
-    editorial: { h1: 40, h1Line: 1.12, h1Weight: 500, h1Tracking: "-0.015em", h2: 26, h2Weight: 500, h2Tracking: "-0.01em", eyebrowStyle: "text" as const },
-    playful: { h1: 38, h1Line: 1.1, h1Weight: 800, h1Tracking: "-0.02em", h2: 26, h2Weight: 750, h2Tracking: "-0.01em", eyebrowStyle: "pill" as const },
-  }[t.preset];
-
   const type = {
-    ...presetType,
+    h1: R.h1, h1Line: R.h1Line, h1Weight: R.h1Weight, h1Tracking: R.h1Tracking,
+    h2: R.h2, h2Weight: R.h2Weight, h2Tracking: R.h2Tracking,
     h3: 17,
-    body: t.preset === "editorial" ? 17 : 16,
-    bodyLine: t.preset === "editorial" ? 1.75 : 1.65,
-    lead: 19,
+    body: R.body,
+    bodyLine: R.bodyLine,
+    lead: R.lead,
     small: 13,
-    eyebrowCase: "uppercase" as const,
-    eyebrowTracking: "0.12em",
+    eyebrowCase: (R.eyebrowStyle === "plain" ? "none" : "uppercase") as "uppercase" | "none",
+    eyebrowTracking: R.eyebrowTracking,
+    eyebrowStyle: R.eyebrowStyle,
+    headingCase: R.headingCase,
   };
 
   // Section backgrounds. "Tint" is built from the secondary colour.
@@ -172,9 +222,9 @@ export function makeTokens(doc: EmailDoc, brand: Brand, opts: TokenOptions = {})
     return {
       bg,
       heading: fg,
-      text: mix(fg, bg, 0.16),
-      muted: mix(fg, bg, 0.42),
-      subtle: mix(fg, bg, 0.58),
+      text: mix(fg, bg, onPrimary ? 0.1 : 0.16),
+      muted: mix(fg, bg, onPrimary ? 0.24 : 0.42),
+      subtle: mix(fg, bg, onPrimary ? 0.36 : 0.58),
       border: mix(fg, bg, 0.88),
       tint: bgKey === "tint" ? surface : mix(secondary, white, 0.9),
       accentText: onPrimary ? mix(fg, bg, 0.1) : readableOn(bg, primary, mix(primary, darkInk, 0.35)),
@@ -203,9 +253,11 @@ export function makeTokens(doc: EmailDoc, brand: Brand, opts: TokenOptions = {})
     headingFont: getFont(headingId).stack,
     bodyFont: getFont(bodyId).stack,
     buttonFont: getFont(buttonId).stack,
-    fontIds: [headingId, bodyId, buttonId],
+    fontIds: t.preset === "tech" ? [headingId, bodyId, buttonId, "jetbrains-mono"] : [headingId, bodyId, buttonId],
     type,
-    space: { compact: 20, normal: 36, spacious: 56, x: 40 },
+    space: { compact: Math.round(20 * R.spaceScale), normal: Math.round(36 * R.spaceScale), spacious: Math.round(56 * R.spaceScale), x: R.x },
+    style: R.decor,
+    monoFont: getFont("jetbrains-mono").stack,
     palette,
   };
 }

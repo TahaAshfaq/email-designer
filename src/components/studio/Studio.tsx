@@ -1,5 +1,6 @@
 "use client";
 
+import { applyStyle } from "@/lib/email/styles";
 import {
   Check, Layers, Sparkles,
 } from "lucide-react";
@@ -104,6 +105,15 @@ export function Studio() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [device, setDevice] = useState<Device>("desktop");
   const [darkPreview, setDarkPreview] = useState(false);
+  /** Set while the preview switches light/dark; cleared once that version is on screen. */
+  const [modeSwitch, setModeSwitch] = useState<"light" | "dark" | null>(null);
+  const htmlDark = useRef(false);
+  useEffect(() => {
+    // Safety net: never leave the loader up if a render fails.
+    if (!modeSwitch) return;
+    const t = setTimeout(() => setModeSwitch(null), 5000);
+    return () => clearTimeout(t);
+  }, [modeSwitch]);
   const [leftTab, setLeftTab] = useState<"sections" | "ai">("ai");
   const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [busy, setBusy] = useState<"generate" | "edit" | null>(null);
@@ -167,8 +177,9 @@ export function Studio() {
     const id = ++reqId.current;
     const t = setTimeout(async () => {
       try {
-        const r = await api<{ html: string }>("/api/render", { doc, brand, editable: true, dark: darkPreview && brand.darkEnabled });
-        if (id === reqId.current) setHtml(injectPreview(r.html, labels, selectedId));
+        const dark = darkPreview && brand.darkEnabled;
+        const r = await api<{ html: string }>("/api/render", { doc, brand, editable: true, dark });
+        if (id === reqId.current) { htmlDark.current = dark; setHtml(injectPreview(r.html, labels, selectedId)); }
       } catch (e) {
         if (id === reqId.current) setError((e as Error).message);
       }
@@ -302,7 +313,11 @@ export function Studio() {
         onDevice={setDevice}
         darkAvailable={brand.darkEnabled}
         dark={darkPreview && brand.darkEnabled}
-        onDark={setDarkPreview}
+        onDark={(v) => {
+          if (v === (darkPreview && brand.darkEnabled)) return;
+          setModeSwitch(v ? "dark" : "light");
+          setDarkPreview(v);
+        }}
         projectName={projectName}
         onRename={setProjectName}
         onNew={() => { if (!doc || confirm("Start a new email? The current one will be cleared.")) { replaceDoc(null); setTurns([]); setSelectedId(null); setError(null); setProjectName(""); } }}
@@ -372,6 +387,11 @@ export function Studio() {
                 onSet={(items) => commit((d) => items.reduce((acc, it) => setByPath(acc, it.path, it.value), d))}
                 onRemove={(path) => commit((d) => removeByPath(d, path))}
                 onRerender={() => setRenderTick((t) => t + 1)}
+                switching={modeSwitch}
+                onShown={() => {
+                  // Only clear once the version for the chosen mode is the one on screen.
+                  if (modeSwitch && htmlDark.current === (modeSwitch === "dark")) setTimeout(() => setModeSwitch(null), 220);
+                }}
               />
             )}
           </section>
@@ -394,6 +414,7 @@ export function Studio() {
                 dark={darkPreview && brand.darkEnabled}
                 onBranding={() => setBrandOpen(true)}
                 onTheme={(p: Partial<Theme>) => commit((d) => ({ ...d, theme: { ...d.theme, ...p } }))}
+                onStyle={(k) => commit((d) => applyStyle(d, k))}
               />
             ) : null}
           </aside>

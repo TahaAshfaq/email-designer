@@ -108,6 +108,7 @@ function headingText(ctx: Ctx, p: Palette, path: string, value: string, level: 1
     "font-weight": String(weight),
     "line-height": String(line),
     "letter-spacing": tracking,
+    "text-transform": level < 3 && ty.headingCase === "uppercase" ? "uppercase" : undefined,
     padding: `0 0 ${extra.pb ?? (level === 1 ? 16 : 10)}px 0`,
   });
 }
@@ -126,20 +127,30 @@ function bodyText(ctx: Ctx, p: Palette, path: string, value: string, align: stri
 function eyebrow(ctx: Ctx, p: Palette, path: string, value: string, align: string) {
   const ty = ctx.t.type;
   const label = ed(ctx, path, value);
-  const content =
-    ty.eyebrowStyle === "pill"
-      ? `<span style="display:inline-block;padding:6px 12px;border-radius:999px;background:${p.accentFill};color:${p.onAccent};">${label}</span>`
-      : label;
-  return text(content, {
+  const st = ty.eyebrowStyle;
+  const base = {
     align,
-    color: ty.eyebrowStyle === "pill" ? p.onAccent : p.accentInk,
+    color: p.accentInk,
     "font-family": ctx.t.bodyFont,
     "font-size": "12px",
     "font-weight": "700",
     "letter-spacing": ty.eyebrowTracking,
     "text-transform": ty.eyebrowCase,
     padding: "0 0 14px 0",
-  });
+  };
+  if (st === "pill")
+    return text(`<span style="display:inline-block;padding:6px 12px;border-radius:999px;background:${p.accentFill};color:${p.onAccent};">${label}</span>`, { ...base, color: p.onAccent });
+  if (st === "bar")
+    return text(`<span style="display:inline-block;border-left:3px solid ${p.accentFill};padding:1px 0 1px 10px;">${label}</span>`, { ...base, color: p.heading });
+  if (st === "mono")
+    return text(`<span style="display:inline-block;padding:5px 9px;border:1px solid ${p.heading};">${label}</span>`, { ...base, color: p.heading, "font-family": ctx.t.monoFont, "font-weight": "600", "font-size": "11px", padding: "0 0 18px 0" });
+  if (st === "rule") {
+    const line = `<span style="display:inline-block;width:26px;height:0;border-top:1px solid ${p.accentInk};vertical-align:middle;"></span>`;
+    return text(`${align === "center" ? line + "&nbsp;&nbsp;&nbsp;" : ""}${label}&nbsp;&nbsp;&nbsp;${line}`, { ...base, "font-size": "11px", "font-weight": "500", padding: "0 0 20px 0" });
+  }
+  if (st === "plain")
+    return text(label, { ...base, "font-size": "15px", "font-weight": "600", "letter-spacing": "0", padding: "0 0 8px 0" });
+  return text(label, base);
 }
 
 /**
@@ -153,8 +164,19 @@ function linkLabel(ctx: Ctx, path: string, link: Link, required = false): string
 }
 
 function button(ctx: Ctx, p: Palette, path: string, link: Link, align: string, opts: { size?: "md" | "sm"; pt?: number; required?: boolean } = {}) {
-  const sm = opts.size === "sm";
-  return `<mj-button href="${attr(safeUrl(link.url))}" align="${align}" background-color="${p.buttonBg}" color="${p.buttonText}" border-radius="${ctx.t.buttonRadius}" font-family="${attr(ctx.t.buttonFont)}" font-size="${sm ? 14 : 15}px" font-weight="600" inner-padding="${sm ? "10px 18px" : "14px 26px"}" padding="${opts.pt ?? 8}px 0 0 0">${linkLabel(ctx, path, link, opts.required)}</mj-button>`;
+  const st = ctx.t.style;
+  const sm = (opts.size ?? st.buttonSize) === "sm";
+  const upper = st.buttonCase === "uppercase";
+  const outline = st.button === "outline";
+  // Outlined buttons draw a line in the heading colour; filled ones use the palette's button colours.
+  const colors = outline
+    ? `background-color="transparent" color="${p.heading}" border="1px solid ${p.heading}"`
+    : `background-color="${p.buttonBg}" color="${p.buttonText}"`;
+  const typeAttrs = upper
+    ? `font-size="${sm ? 12 : 13}px" letter-spacing="${outline ? "0.18em" : "0.08em"}" text-transform="uppercase" font-weight="${outline ? 500 : 700}"`
+    : `font-size="${sm ? 14 : 15}px" font-weight="600"`;
+  const pad = outline ? (sm ? "11px 22px" : "15px 32px") : sm ? "10px 18px" : "14px 26px";
+  return `<mj-button href="${attr(safeUrl(link.url))}" align="${align}" ${colors} border-radius="${ctx.t.buttonRadius}" font-family="${attr(ctx.t.buttonFont)}" ${typeAttrs} inner-padding="${pad}" padding="${opts.pt ?? 8}px 0 0 0">${linkLabel(ctx, path, link, opts.required)}</mj-button>`;
 }
 
 function textLink(ctx: Ctx, p: Palette, path: string, link: Link, align: string, pt = 14) {
@@ -191,9 +213,37 @@ function image(ctx: Ctx, p: Palette, path: string, url: string | null, alt: stri
 }
 
 function chip(content: string, p: Palette, ctx: Ctx, size = 40) {
-  const r = ctx.t.radius >= 16 ? size / 2 : Math.max(8, Math.round(ctx.t.radius * 0.9));
+  const shape = ctx.t.style.chip;
+  if (shape === "outline") {
+    const r = ctx.t.radius === 0 ? 0 : size / 2;
+    const s = size - 2;
+    return `<div style="width:${s}px;height:${s}px;line-height:${s}px;text-align:center;border-radius:${r}px;border:1px solid ${p.heading};color:${p.heading};font-size:${Math.round(size * 0.44)}px;font-weight:600;">${content}</div>`;
+  }
+  const r = shape === "circle" ? size / 2 : shape === "square" ? 0 : ctx.t.radius >= 16 ? size / 2 : Math.max(8, Math.round(ctx.t.radius * 0.9));
   return `<div style="width:${size}px;height:${size}px;line-height:${size}px;text-align:center;border-radius:${r}px;background:${p.chipBg};color:${p.chipText};font-size:${Math.round(size * 0.48)}px;font-weight:700;">${content}</div>`;
 }
+
+/** Step numbers for numbered lists, shaped by the style. */
+function stepMarker(ctx: Ctx, p: Palette, i: number): string {
+  const preset = ctx.doc.theme.preset;
+  const n = i + 1;
+  if (preset === "editorial")
+    return `<div style="font-family:${attr(ctx.t.headingFont)};font-size:26px;line-height:32px;color:${p.accentInk};">${String(n).padStart(2, "0")}</div>`;
+  if (preset === "tech")
+    return `<div style="width:32px;height:30px;line-height:30px;border:1px solid ${p.heading};color:${p.heading};text-align:center;font-family:${attr(ctx.t.monoFont)};font-weight:600;font-size:13px;">${String(n).padStart(2, "0")}</div>`;
+  if (ctx.t.style.chip === "outline")
+    return `<div style="width:30px;height:30px;line-height:30px;border-radius:50%;border:1px solid ${p.heading};color:${p.heading};text-align:center;font-size:13px;">${n}</div>`;
+  const r = ctx.t.style.chip === "square" ? 0 : 16;
+  return `<div style="width:32px;height:32px;line-height:32px;border-radius:${r}px;background:${p.accentFill};color:${p.onAccent};text-align:center;font-weight:700;font-size:14px;">${n}</div>`;
+}
+
+/** Small labels (stats, event details): monospace in the Tech style. */
+const boxBorder = (ctx: Ctx, p: Palette, key = "border") => {
+  const st = ctx.t.style;
+  if (!st.cardBorder) return "";
+  return ` ${key}="${st.cardBorderStrong ? `1.5px solid ${p.heading}` : `1px solid ${p.border}`}"`;
+};
+const labelFont = (ctx: Ctx) => (ctx.doc.theme.preset === "tech" ? `font-family:${attr(ctx.t.monoFont)};` : "");
 
 function initials(name: string) {
   return esc(name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "•");
@@ -224,7 +274,7 @@ const header: R<"header"> = (s, ctx, p) => {
     ? `<img src="${attr(b.logoUrl)}" alt="${attr(b.name)}" height="28" style="display:inline-block;height:28px;width:auto;border:0;" />`
     : `<span style="display:inline-block;width:12px;height:12px;border-radius:${ctx.t.radius >= 16 ? 6 : 3}px;background:${ctx.t.primary};margin-right:8px;vertical-align:-1px;"></span><span style="font-family:${attr(ctx.t.headingFont)};font-size:19px;font-weight:750;letter-spacing:-0.02em;color:${p.heading};">${esc(b.name)}</span>`;
   const align = s.variant === "logo-center" ? "center" : "left";
-  const logo = text(mark, { align, padding: "0", "line-height": "28px" });
+  const logo = text(`<span style="white-space:nowrap;">${mark}</span>`, { align, padding: "0", "line-height": "28px" });
   if (s.variant === "logo-left-links" && s.links.length) {
     const links = s.links
       .map((l, i) => `<a href="${attr(safeUrl(l.url))}" style="color:${p.muted};text-decoration:none;margin-left:18px;">${linkLabel(ctx, `${s.id}.links.${i}`, l)}</a>`)
@@ -308,7 +358,7 @@ const features: R<"features"> = (s, ctx, p) => {
       .map((it, i) => {
         const marker =
           s.variant === "numbered"
-            ? `<div style="width:32px;height:32px;line-height:32px;border-radius:50%;background:${p.accentFill};color:${p.onAccent};text-align:center;font-weight:700;font-size:14px;">${i + 1}</div>`
+            ? stepMarker(ctx, p, i)
             : chip(it.icon ? ed(ctx, `${s.id}.items.${i}.icon`, it.icon) : "✓", p, ctx, 36);
         const last = i === s.items.length - 1;
         return `<tr><td valign="top" style="padding:0 16px ${last ? 0 : 22}px 0;width:40px;">${marker}</td><td valign="top" style="padding:${s.variant === "numbered" ? 5 : 7}px 0 ${last ? 0 : 22}px 0;">${titleHtml(i)}${bodyHtml(i)}</td></tr>`;
@@ -348,7 +398,7 @@ const cta: R<"cta"> = (s, ctx, p) => {
     const boxBg = p.tint;
     const pp: Palette = { ...p, bg: boxBg };
     return [{
-      body: col(inner(pp), `padding="36px 32px" background-color="${boxBg}" border-radius="${ctx.t.radius}px"`),
+      body: col(inner(pp), `padding="36px 32px" background-color="${boxBg}" border-radius="${ctx.t.radius}px"${boxBorder(ctx, p)}`),
     }];
   }
   return [{ body: col(inner(p)) }];
@@ -372,9 +422,9 @@ const stats: R<"stats"> = (s, ctx, p) => {
   const cols = s.items.slice(0, 4).map((it, i) => {
     const content =
       `<div style="font-family:${attr(ctx.t.headingFont)};font-size:${n >= 4 ? 28 : 34}px;font-weight:750;letter-spacing:-0.03em;line-height:1.1;color:${cards ? p.heading : ctx.t.primary === p.bg ? p.heading : p.accentText};">${ed(ctx, `${s.id}.items.${i}.value`, it.value)}</div>` +
-      `<div style="font-size:14px;line-height:1.4;color:${p.muted};margin-top:6px;">${ed(ctx, `${s.id}.items.${i}.label`, it.label)}</div>`;
+      `<div style="${labelFont(ctx)}font-size:14px;line-height:1.4;color:${p.muted};margin-top:6px;">${ed(ctx, `${s.id}.items.${i}.label`, it.label)}</div>`;
     const a = cards
-      ? `width="${Math.floor(100 / n)}%" ${gutter(i, n, 12)} inner-background-color="${p.tint}" inner-border-radius="${ctx.t.radius}px"`
+      ? `width="${Math.floor(100 / n)}%" ${gutter(i, n, 12)} inner-background-color="${p.tint}" inner-border-radius="${ctx.t.radius}px"${boxBorder(ctx, p, "inner-border")}`
       : `width="${Math.floor(100 / n)}%" css-class="aed-gcol"`;
     return col(text(content, { align: s.align, padding: cards ? "22px 16px" : "0 8px", "font-family": ctx.t.bodyFont }), a);
   });
@@ -395,7 +445,7 @@ const quote: R<"quote"> = (s, ctx, p) => {
     `</td></tr></table>`;
   const content = text(mark + q + who, { align, padding: "0", "font-family": ctx.t.bodyFont });
   if (s.variant === "card") {
-    return [{ body: col(content, `padding="32px" background-color="${p.tint}" border-radius="${ctx.t.radius}px"`) }];
+    return [{ body: col(content, `padding="32px" background-color="${p.tint}" border-radius="${ctx.t.radius}px"${boxBorder(ctx, p)}`) }];
   }
   return [{ body: col(content) }];
 };
@@ -438,7 +488,7 @@ const products: R<"products"> = (s, ctx, p) => {
 const eventSection: R<"event"> = (s, ctx, p) => {
   const ticket = s.variant === "ticket";
   const detail = (icon: string, label: string, path: string, v: string) =>
-    `<tr><td valign="top" style="padding:0 12px 12px 0;width:22px;font-size:16px;">${icon}</td><td valign="top" style="padding:0 0 12px;"><div style="font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${p.subtle};">${label}</div><div style="font-size:16px;font-weight:600;color:${p.heading};margin-top:2px;">${ed(ctx, path, v)}</div></td></tr>`;
+    `<tr><td valign="top" style="padding:0 12px 12px 0;width:22px;font-size:16px;">${icon}</td><td valign="top" style="padding:0 0 12px;"><div style="${labelFont(ctx)}font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${p.subtle};">${label}</div><div style="font-size:16px;font-weight:600;color:${p.heading};margin-top:2px;">${ed(ctx, path, v)}</div></td></tr>`;
   const details =
     `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:18px;">` +
     detail("📅", "Date", `${s.id}.date`, s.date) +
@@ -452,7 +502,7 @@ const eventSection: R<"event"> = (s, ctx, p) => {
     (s.button ? button(ctx, p, `${s.id}.button`, s.button, "left", { pt: 10 }) : "");
   if (ticket) {
     return [{
-      body: col(content, `padding="30px" border="1px solid ${p.border}" border-radius="${ctx.t.radius}px" background-color="${p.bg}"`),
+      body: col(content, `padding="30px" border="${ctx.t.style.cardBorderStrong ? `1.5px solid ${p.heading}` : `1px solid ${p.border}`}" border-radius="${ctx.t.radius}px" background-color="${p.bg}"`),
     }];
   }
   return [{ body: col(content) }];
@@ -529,6 +579,10 @@ export function renderMjml(doc: EmailDoc, brand: Brand, opts: RenderOptions = {}
   });
 
   const out: string[] = [];
+  const st = t.style;
+  // An outline around the email card (Classic, Tech).
+  const frameColor = st.cardBorderStrong ? t.palette("surface").heading : t.palette("surface").border;
+  const frame = card && st.cardBorder ? `${st.cardBorder}px solid ${frameColor}` : "";
   if (card) out.push(`<mj-section background-color="${t.canvas}" padding="12px 0"><mj-column><mj-spacer height="12px" /></mj-column></mj-section>`);
 
   blocks.forEach((b, bi) => {
@@ -539,6 +593,14 @@ export function renderMjml(doc: EmailDoc, brand: Brand, opts: RenderOptions = {}
     const groupEnd = b.inCard && !nextIn;
     const sp = t.space[b.s.padding];
 
+    // Hairline rules between neighbouring sections on the same background (Editorial, Elegant).
+    const prev = blocks.slice(0, bi).reverse().find((x) => x.rows.length);
+    if (st.rules && prev && prev.p.bg === b.p.bg && prev.s.type !== "divider" && b.s.type !== "divider" && prev.inCard === b.inCard) {
+      out.push(
+        `<mj-section background-color="${b.p.bg}" padding="0 ${t.space.x}px" css-class="aed-rule"><mj-column><mj-divider border-color="${b.p.border}" border-width="1px" padding="0" /></mj-column></mj-section>`,
+      );
+    }
+
     b.rows.forEach((row, ri) => {
       const first = ri === 0;
       const last = ri === b.rows.length - 1;
@@ -547,9 +609,12 @@ export function renderMjml(doc: EmailDoc, brand: Brand, opts: RenderOptions = {}
       const x = row.padX ?? t.space.x;
       const R = t.radius;
       const radius = !b.inCard || !R ? "" : groupStart && first && groupEnd && last ? `${R}px` : groupStart && first ? `${R}px ${R}px 0 0` : groupEnd && last ? `0 0 ${R}px ${R}px` : "";
-      const classes = [`aed-row`, ctx.editable ? `aed-sec aed-sec-${b.s.id}` : "", first ? "aed-first" : ""].filter(Boolean).join(" ");
+      const borders = b.inCard && frame
+        ? ` border-left="${frame}" border-right="${frame}"${groupStart && first ? ` border-top="${frame}"` : ""}${groupEnd && last ? ` border-bottom="${frame}"` : ""}`
+        : "";
+      const classes = [`aed-row`, row.padX === 0 ? "aed-flush" : "", ctx.editable ? `aed-sec aed-sec-${b.s.id}` : "", first ? "aed-first" : ""].filter(Boolean).join(" ");
       out.push(
-        `<mj-section background-color="${b.p.bg}" padding="${top}px ${x}px ${bottom}px"${radius ? ` border-radius="${radius}"` : ""} text-align="${b.s.align}" css-class="${classes}">${row.body}</mj-section>`,
+        `<mj-section background-color="${b.p.bg}" padding="${top}px ${x}px ${bottom}px"${radius ? ` border-radius="${radius}"` : ""}${borders} text-align="${b.s.align}" css-class="${classes}">${row.body}</mj-section>`,
       );
     });
   });
@@ -580,6 +645,7 @@ ${fontTags}
     .aed-gcol > table > tbody > tr > td { padding-left:0 !important; padding-right:0 !important; }
     .aed-gcol { padding-bottom:20px !important; }
     .aed-row .aed-gcol:last-child { padding-bottom:0 !important; }
+    .aed-row:not(.aed-flush) > table > tbody > tr > td, .aed-rule > table > tbody > tr > td { padding-left:${Math.min(t.space.x, 28)}px !important; padding-right:${Math.min(t.space.x, 28)}px !important; }
   }
   a { text-decoration-thickness: 1px; }
 </mj-style>

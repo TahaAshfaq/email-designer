@@ -35,7 +35,16 @@ Types and variants:
 Body text supports light markdown: blank line between paragraphs, "- " bullet lines, **bold**, *italic*, [label](url). Nothing else.
 
 # Theme
-- preset: "minimal" (clean, neutral, product-led: SaaS, B2B, updates), "bold" (big type, color blocks: launches, promotions, sales events), "editorial" (serif headlines, warm paper canvas: newsletters, stories, founder letters), "playful" (rounded, tinted, friendly: consumer, community, events).
+- preset (pick the one that fits the brand and purpose; each is a complete look):
+  "minimal" (white, airy, left-aligned, hairlines: SaaS, B2B, product updates),
+  "bold" (huge headlines, primary-colour hero, dark closing CTA banner, pill buttons: launches, promotions, sales),
+  "editorial" (warm paper, narrow column, rules between sections, numbered lists, large quotes: newsletters, stories, founder letters),
+  "playful" (round shapes, alternating tinted sections, centered, icons in circles: consumer, community, events),
+  "classic" (sharp corners, square buttons, primary header bar, framed card, dark footer: finance, retail, institutions, receipts),
+  "elegant" (near-black page, ivory card, thin spaced uppercase headings, outlined buttons, lots of space: luxury, fashion, hospitality, invitations),
+  "tech" (monospace labels, strong borders, dark hero, high contrast: developer tools, APIs, changelogs),
+  "personal" (plain full-width, small type, no bands: 1:1 outreach, follow-ups, notes from a founder).
+  Match the sections to the preset: e.g. bold → hero background "primary" + cta "banner" on "dark"; playful → alternate "surface"/"tint"; elegant → centered, "spacious"; classic → header background "primary", footer "dark"; tech → hero "dark", features "list"; personal → layout "full", everything "surface".
 - layout: "card" (white card on a canvas; best for marketing) or "full" (plain full-width; best for personal 1:1 emails like sales outreach and follow-ups, which must look hand-written).
 - corners: "sharp" | "soft" | "round". buttonShape: "pill" | "rounded" | "square".
 - headingFont, bodyFont: leave null to use the brand fonts. Only set them if the user asks for a different font; then use a font id such as "inter", "poppins", "playfair-display", "merriweather", "lora", "dm-sans", "montserrat", "jetbrains-mono".

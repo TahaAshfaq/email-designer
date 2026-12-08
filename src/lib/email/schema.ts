@@ -174,7 +174,7 @@ export const Section = z.discriminatedUnion("type", [
   FooterSection,
 ]);
 
-export const StylePreset = z.enum(["minimal", "bold", "editorial", "playful"]);
+export const StylePreset = z.enum(["minimal", "bold", "editorial", "playful", "classic", "elegant", "tech", "personal"]);
 export const Layout = z.enum(["card", "full"]);
 export const Corners = z.enum(["sharp", "soft", "round"]);
 export const ButtonShape = z.enum(["pill", "rounded", "square"]);

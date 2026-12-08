@@ -7,6 +7,7 @@ import {
   Section as SectionSchema,
   SectionOf,
   SectionType,
+  StylePreset,
   Theme,
 } from "./schema";
 
@@ -163,7 +164,7 @@ export function normalizeDoc(raw: unknown, brand: Brand): EmailDoc {
   const r = isObj(raw) ? raw : {};
   const t = isObj(r.theme) ? r.theme : {};
   const theme: Theme = {
-    preset: oneOf(t.preset, ["minimal", "bold", "editorial", "playful"] as const, DEFAULT_THEME.preset),
+    preset: oneOf(t.preset, StylePreset.options, DEFAULT_THEME.preset),
     layout: oneOf(t.layout, ["card", "full"] as const, DEFAULT_THEME.layout),
     corners: oneOf(t.corners, ["sharp", "soft", "round"] as const, DEFAULT_THEME.corners),
     buttonShape: oneOf(t.buttonShape, ["pill", "rounded", "square"] as const, DEFAULT_THEME.buttonShape),

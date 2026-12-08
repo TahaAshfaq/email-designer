@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Moon, Sun } from "lucide-react";
 import { cx } from "../ui";
 
 export type Device = "desktop" | "mobile";
@@ -20,6 +21,8 @@ export function Canvas({
   onSet,
   onRemove,
   onRerender,
+  onShown,
+  switching = null,
   busy,
 }: {
   inset: { top: number; left: number; right: number; bottom: number };
@@ -31,6 +34,10 @@ export function Canvas({
   onSet: (items: { path: string; value: unknown }[]) => void;
   onRemove: (path: string) => void;
   onRerender: () => void;
+  /** Called once a new render is on screen with its fonts loaded. */
+  onShown?: () => void;
+  /** Light/dark switch in progress: covers the email with a loader until onShown. */
+  switching?: "light" | "dark" | null;
   busy: boolean;
 }) {
   const frameA = useRef<HTMLIFrameElement>(null);
@@ -40,10 +47,13 @@ export function Canvas({
   const [heights, setHeights] = useState([800, 800]);
   const pending = useRef<number | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
-  const handlers = useRef({ onSelect, onEdit, onSet, onRemove, onRerender });
+  const handlers = useRef({ onSelect, onEdit, onSet, onRemove, onRerender, onShown });
   useEffect(() => {
-    handlers.current = { onSelect, onEdit, onSet, onRemove, onRerender };
+    handlers.current = { onSelect, onEdit, onSet, onRemove, onRerender, onShown };
   });
+  // Keep the last mode so the loader's label doesn't change while it fades out.
+  const [shownMode, setShownMode] = useState<"light" | "dark">("light");
+  if (switching && switching !== shownMode) setShownMode(switching);
 
   // Load new html into the inactive frame.
   useEffect(() => {
@@ -91,7 +101,10 @@ export function Canvas({
     if (pending.current !== i) return;
     pending.current = null;
     setActive(i);
-    frames[i]!.current?.contentWindow?.postMessage({ aed: "select", id: selectedId }, "*");
+    const frame = frames[i]!.current;
+    frame?.contentWindow?.postMessage({ aed: "select", id: selectedId }, "*");
+    const fonts = frame?.contentDocument?.fonts;
+    (fonts ? fonts.ready : Promise.resolve()).then(() => handlers.current.onShown?.(), () => handlers.current.onShown?.());
   };
 
   const width = device === "desktop" ? 680 : 390;
@@ -133,6 +146,25 @@ export function Canvas({
               style={{ height: heights[i], display: html === null ? "none" : undefined }}
             />
           ))}
+          <div
+            aria-hidden={!switching}
+            data-testid="mode-switch"
+            className={cx(
+              "absolute inset-0 z-10 transition-[opacity,backdrop-filter] duration-300",
+              switching ? "opacity-100 backdrop-blur-md" : "pointer-events-none opacity-0 backdrop-blur-0",
+              shownMode === "dark" ? "bg-zinc-950/55" : "bg-white/60",
+            )}
+          >
+            <div className="sticky flex justify-center" style={{ top: inset.top + 160 }}>
+              <div className={cx("mode-pop flex items-center gap-3 rounded-full py-2 pl-2 pr-4 shadow-xl ring-1", shownMode === "dark" ? "bg-zinc-900 text-zinc-100 ring-white/10" : "bg-white text-zinc-800 ring-zinc-900/5")}>
+                <span className="relative grid h-9 w-9 place-items-center">
+                  <span className={cx("mode-ring absolute inset-0 rounded-full", shownMode === "dark" ? "mode-ring-dark" : "")} />
+                  {shownMode === "dark" ? <Moon key="m" className="mode-icon h-4 w-4 text-indigo-300" /> : <Sun key="s" className="mode-icon h-4 w-4 text-amber-500" />}
+                </span>
+                <span className="text-[13px] font-medium">{shownMode === "dark" ? "Switching to dark mode" : "Switching to light mode"}</span>
+              </div>
+            </div>
+          </div>
           {busy && (
             <div className="pointer-events-none absolute inset-0 bg-white/40 backdrop-blur-[1px] transition-opacity">
               <div className="glow absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-brand-400 via-fuchsia-400 to-brand-400" />

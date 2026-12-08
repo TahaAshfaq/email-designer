@@ -1,5 +1,6 @@
 "use client";
 
+import { STYLES } from "@/lib/email/styles";
 import {
   AlignCenter, AlignLeft, ArrowUp, Plus, Trash2,
 } from "lucide-react";
@@ -271,23 +272,29 @@ export function SectionInspector({ section, doc, brand, dark, onPatch }: {
 
 // ---------- theme / email settings ----------
 
-const PRESETS: { key: Theme["preset"]; name: string; desc: string }[] = [
-  { key: "minimal", name: "Minimal", desc: "Clean & product-led" },
-  { key: "bold", name: "Bold", desc: "Big type, color" },
-  { key: "editorial", name: "Editorial", desc: "Serif, warm paper" },
-  { key: "playful", name: "Playful", desc: "Round & friendly" },
-];
-
+/** Mini thumbnails of each style, drawn in the brand's primary colour. */
 function PresetSwatch({ k, primary }: { k: Theme["preset"]; primary: string }) {
   const p = primary;
-  const common = "h-full w-full rounded-md p-2 flex flex-col gap-1";
-  if (k === "bold")
-    return <div className={common} style={{ background: p }}><div className="h-2 w-10 rounded-sm bg-white/90" /><div className="h-2 w-7 rounded-sm bg-white/60" /><div className="mt-auto h-2.5 w-8 rounded-full bg-white" /></div>;
-  if (k === "editorial")
-    return <div className={common} style={{ background: "#F3EDE3" }}><div className="font-serif text-[13px] leading-none text-zinc-800">Aa</div><div className="h-1 w-12 rounded-sm bg-zinc-300" /><div className="h-1 w-9 rounded-sm bg-zinc-300" /></div>;
-  if (k === "playful")
-    return <div className={common} style={{ background: `color-mix(in srgb, ${p} 12%, white)` }}><div className="h-2 w-9 rounded-full" style={{ background: p }} /><div className="h-1.5 w-11 rounded-full bg-zinc-300" /><div className="mt-auto h-2.5 w-8 rounded-full" style={{ background: p }} /></div>;
-  return <div className={cx(common, "bg-white ring-1 ring-inset ring-zinc-200")}><div className="h-2 w-10 rounded-sm bg-zinc-800" /><div className="h-1 w-12 rounded-sm bg-zinc-200" /><div className="mt-auto h-2.5 w-8 rounded" style={{ background: p }} /></div>;
+  const box = "h-full w-full overflow-hidden rounded-md p-2 flex flex-col gap-1";
+  const line = (w: string, c: string, h = "h-1", r = "rounded-sm") => <div className={cx(h, r)} style={{ width: w, background: c }} />;
+  switch (k) {
+    case "bold":
+      return <div className={cx(box, "items-center")} style={{ background: p }}>{line("80%", "rgba(255,255,255,.95)", "h-2.5")}{line("55%", "rgba(255,255,255,.95)", "h-2.5")}<div className="mt-auto h-2.5 w-9 rounded-full bg-white" /></div>;
+    case "editorial":
+      return <div className={box} style={{ background: "#F5EFE5" }}><div className="font-serif text-[14px] leading-none text-zinc-800">Aa</div><div className="h-px w-full bg-zinc-300" />{line("90%", "#D4D4D8")}{line("70%", "#D4D4D8")}<div className="h-px w-full bg-zinc-300" /></div>;
+    case "playful":
+      return <div className={cx(box, "items-center")} style={{ background: `color-mix(in srgb, ${p} 14%, white)` }}><div className="h-2 w-10 rounded-full" style={{ background: p }} /><div className="flex gap-1">{[0, 1, 2].map((i) => <div key={i} className="h-3 w-3 rounded-full bg-white" />)}</div><div className="mt-auto h-2.5 w-9 rounded-full" style={{ background: p }} /></div>;
+    case "classic":
+      return <div className="flex h-full w-full flex-col overflow-hidden rounded-md bg-zinc-100 ring-1 ring-inset ring-zinc-300"><div className="h-3" style={{ background: p }} /><div className="flex flex-1 flex-col gap-1 bg-white p-1.5"><div className="flex items-center gap-1"><div className="h-2 w-0.5" style={{ background: p }} />{line("60%", "#3F3F46", "h-1.5")}</div>{line("85%", "#E4E4E7")}<div className="mt-auto h-2.5 w-9" style={{ background: p }} /></div></div>;
+    case "elegant":
+      return <div className={cx(box, "items-center bg-zinc-900")}><div className="text-[7px] font-light tracking-[0.3em] text-zinc-100">AURELIA</div>{line("60%", "rgba(255,255,255,.25)")}<div className="mt-auto h-2.5 w-10 border border-zinc-300" /></div>;
+    case "tech":
+      return <div className="flex h-full w-full flex-col overflow-hidden rounded-md border-2 border-zinc-900 bg-white"><div className="flex flex-1 flex-col gap-1 bg-zinc-900 p-1.5"><div className="w-fit border border-zinc-400 px-0.5 font-mono text-[6px] leading-tight text-zinc-200">NEW</div>{line("80%", "#fff", "h-1.5")}</div><div className="flex gap-1 p-1.5">{[0, 1, 2].map((i) => <div key={i} className="h-2.5 flex-1 border border-zinc-800" />)}</div></div>;
+    case "personal":
+      return <div className={cx(box, "bg-white ring-1 ring-inset ring-zinc-200")}><div className="text-[8px] leading-none text-zinc-500">Hi Sam,</div>{line("95%", "#D4D4D8")}{line("88%", "#D4D4D8")}{line("60%", "#D4D4D8")}<div className="mt-auto text-[7px] italic text-zinc-500">— Maya</div></div>;
+    default:
+      return <div className={cx(box, "bg-white ring-1 ring-inset ring-zinc-200")}>{line("60%", "#27272A", "h-2")}{line("85%", "#E4E4E7")}{line("70%", "#E4E4E7")}<div className="mt-auto h-2.5 w-8 rounded" style={{ background: p }} /></div>;
+  }
 }
 
 function ColorRow({ label, value, fallback, onChange }: { label: string; value: string | null; fallback: string; onChange: (v: string | null) => void }) {
@@ -306,7 +313,7 @@ function ColorRow({ label, value, fallback, onChange }: { label: string; value: 
   );
 }
 
-export function ThemeInspector({ doc, brand, dark, onTheme, onBranding }: { doc: EmailDoc; brand: Brand; dark: boolean; onTheme: (p: Partial<Theme>) => void; onBranding: () => void }) {
+export function ThemeInspector({ doc, brand, dark, onTheme, onStyle, onBranding }: { doc: EmailDoc; brand: Brand; dark: boolean; onTheme: (p: Partial<Theme>) => void; onStyle: (k: Theme["preset"]) => void; onBranding: () => void }) {
   const t = doc.theme;
   return (
     <div className="flex h-full flex-col">
@@ -317,12 +324,12 @@ export function ThemeInspector({ doc, brand, dark, onTheme, onBranding }: { doc:
       <div className="scrollbar-thin flex-1 space-y-6 overflow-y-auto px-4 py-4">
 
         <div>
-          <div className="mb-2 text-[12px] font-medium text-zinc-600">Style</div>
+          <div className="mb-2 flex items-baseline justify-between"><span className="text-[12px] font-medium text-zinc-600">Style</span><span className="text-[11px] text-zinc-400">Redesigns the whole email</span></div>
           <div className="grid grid-cols-2 gap-2">
-            {PRESETS.map((p) => (
-              <button key={p.key} onClick={() => onTheme({ preset: p.key, ...(p.key === "editorial" && !t.headingFont ? { headingFont: "fraunces" } : p.key !== "editorial" && t.preset === "editorial" && t.headingFont === "fraunces" ? { headingFont: null } : {}) })}
+            {STYLES.map((p) => (
+              <button key={p.key} onClick={() => onStyle(p.key)} aria-pressed={t.preset === p.key}
                 className={cx("rounded-xl border p-1.5 text-left transition", t.preset === p.key ? "border-brand-500 ring-2 ring-brand-500/25" : "border-zinc-200 hover:border-zinc-300")}>
-                <div className="h-14"><PresetSwatch k={p.key} primary={dark ? brand.dark.primaryColor : (t.primaryColor ?? brand.primaryColor)} /></div>
+                <div className="h-14" aria-hidden><PresetSwatch k={p.key} primary={dark ? brand.dark.primaryColor : (t.primaryColor ?? brand.primaryColor)} /></div>
                 <div className="px-1 pb-0.5 pt-1.5">
                   <div className="text-[12.5px] font-semibold text-zinc-800">{p.name}</div>
                   <div className="text-[11px] text-zinc-400">{p.desc}</div>

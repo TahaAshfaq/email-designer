@@ -22,6 +22,7 @@ export function Canvas({
   onRemove,
   onRerender,
   onShown,
+  onKey,
   switching = null,
   busy,
 }: {
@@ -34,6 +35,8 @@ export function Canvas({
   onSet: (items: { path: string; value: unknown }[]) => void;
   onRemove: (path: string) => void;
   onRerender: () => void;
+  /** Editor shortcuts pressed while the preview has focus. */
+  onKey?: (k: { key: string; mod: boolean; shift: boolean }) => void;
   /** Called once a new render is on screen with its fonts loaded. */
   onShown?: () => void;
   /** Light/dark switch in progress: covers the email with a loader until onShown. */
@@ -47,9 +50,9 @@ export function Canvas({
   const [heights, setHeights] = useState([800, 800]);
   const pending = useRef<number | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
-  const handlers = useRef({ onSelect, onEdit, onSet, onRemove, onRerender, onShown });
+  const handlers = useRef({ onSelect, onEdit, onSet, onRemove, onRerender, onShown, onKey });
   useEffect(() => {
-    handlers.current = { onSelect, onEdit, onSet, onRemove, onRerender, onShown };
+    handlers.current = { onSelect, onEdit, onSet, onRemove, onRerender, onShown, onKey };
   });
   // Keep the last mode so the loader's label doesn't change while it fades out.
   const [shownMode, setShownMode] = useState<"light" | "dark">("light");
@@ -66,7 +69,7 @@ export function Canvas({
 
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
-      const d = e.data as { aed?: string; id?: string | null; path?: string; value?: string; h?: number; top?: number; items?: { path: string; value: unknown }[] };
+      const d = e.data as { aed?: string; key?: string; mod?: boolean; shift?: boolean; id?: string | null; path?: string; value?: string; h?: number; top?: number; items?: { path: string; value: unknown }[] };
       if (!d || typeof d.aed !== "string") return;
       const idx = frames.findIndex((f) => f.current?.contentWindow === e.source);
       if (idx < 0) return;
@@ -74,6 +77,9 @@ export function Canvas({
         setHeights((hs) => (hs[idx] === d.h ? hs : hs.map((h, i) => (i === idx ? d.h! : h))));
         return;
       }
+      // Shortcuts count from either frame: after a re-render, focus often stays in the
+      // frame that was just swapped out, and the key would otherwise be lost.
+      if (d.aed === "key" && d.key) { handlers.current.onKey?.({ key: d.key, mod: !!d.mod, shift: !!d.shift }); return; }
       if (idx !== active) return;
       if (d.aed === "select") handlers.current.onSelect(d.id ?? null);
       else if (d.aed === "edit" && d.path) handlers.current.onEdit(d.path, d.value ?? "");

@@ -186,7 +186,19 @@ export function previewInjection(labels: Record<string, string>, selectedId: str
       if (ed) startEdit(ed);
     }, true);
     document.addEventListener("keydown", function(e){
-      if (!editing) return;
+      // Not typing: pass editor shortcuts (delete section, undo/redo, deselect) up to the editor,
+      // since keys pressed after clicking the preview land here, not in the editor window.
+      if (!editing) {
+        var t = e.target, tag = t && t.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (t && t.isContentEditable)) return;
+        var mod = e.metaKey || e.ctrlKey;
+        var k = e.key;
+        if (k === "Delete" || k === "Backspace" || k === "Escape" || (mod && (k === "z" || k === "Z" || k === "y" || k === "Y"))) {
+          e.preventDefault();
+          post({ aed: "key", key: k, mod: mod, shift: e.shiftKey });
+        }
+        return;
+      }
       var multiline = editing.tagName === "DIV";
       if (e.key === "Escape") { editing.textContent = original; editing.blur(); e.preventDefault(); }
       else if (e.key === "Enter" && (!multiline || e.metaKey || e.ctrlKey)) { editing.blur(); e.preventDefault(); }

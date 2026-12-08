@@ -191,17 +191,24 @@ export function Studio() {
   }, [doc, brand, labels, renderTick, darkPreview]);
 
   // ---------- keyboard ----------
+  // Shared by the editor window and the preview (which forwards keys pressed while it has focus).
+  const shortcut = useCallback((key: string, mod: boolean, shift: boolean): boolean => {
+    const k = key.toLowerCase();
+    if (mod && k === "z") { if (shift) redo(); else undo(); return true; }
+    if (mod && k === "y") { redo(); return true; }
+    if (key === "Escape") { setSelectedId(null); return true; }
+    if ((key === "Backspace" || key === "Delete") && selectedId) { commit((d) => removeSection(d, selectedId)); setSelectedId(null); return true; }
+    return false;
+  }, [undo, redo, selectedId, commit]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement).tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target as HTMLElement).isContentEditable) return;
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
-      else if (e.key === "Escape") setSelectedId(null);
-      else if ((e.key === "Backspace" || e.key === "Delete") && selectedId) { commit((d) => removeSection(d, selectedId)); setSelectedId(null); }
+      if (shortcut(e.key, e.metaKey || e.ctrlKey, e.shiftKey)) e.preventDefault();
     };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, [undo, redo, selectedId, commit]);
+  }, [shortcut]);
 
   // ---------- AI ----------
   // Every Claude API call goes through here: the user confirms, and it runs exactly once.
@@ -393,6 +400,7 @@ export function Studio() {
                 onRemove={(path) => commit((d) => removeByPath(d, path))}
                 onRerender={() => setRenderTick((t) => t + 1)}
                 switching={modeSwitch}
+                onKey={({ key, mod, shift }) => shortcut(key, mod, shift)}
                 onShown={() => {
                   // Only clear once the version for the chosen mode is the one on screen.
                   if (modeSwitch && htmlDark.current === (modeSwitch === "dark")) setTimeout(() => setModeSwitch(null), 220);

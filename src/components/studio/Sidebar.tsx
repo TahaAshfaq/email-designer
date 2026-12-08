@@ -2,7 +2,7 @@
 
 import {
   ArrowDown, ArrowUp, BarChart3, CalendarDays, Copy, GripVertical, Heading1, ImageIcon, LayoutGrid, LayoutTemplate,
-  Megaphone, Minus, MoreHorizontal, PanelBottom, PenLine, Plus, Quote, ShoppingBag, Sparkles, Trash2, Type,
+  Mail, Megaphone, Minus, MoreHorizontal, PanelBottom, PenLine, Plus, Quote, ShoppingBag, Sparkles, Trash2, Type, X,
 } from "lucide-react";
 import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { SECTION_LABELS, sectionSummary } from "@/lib/editor/ops";
@@ -214,7 +214,10 @@ const SECTION_SUGGESTIONS = ["Make it shorter", "More premium", "Punchier headli
 
 const SUGGESTIONS = ["Make it more premium", "Shorten it by half", "Make the CTA more prominent", "Use fewer sections", "Make it warmer and more personal", "Try a bold, colorful style"];
 
-export function AiPanel({ turns, busy, onSend, selectedLabel }: { turns: ChatTurn[]; busy: boolean; onSend: (t: string) => void; selectedLabel: string | null }) {
+export function AiPanel({ turns, busy, onSend, selectedLabel, selectedType = null, onClearSelection }: {
+  turns: ChatTurn[]; busy: boolean; onSend: (t: string) => void; selectedLabel: string | null;
+  selectedType?: SectionType | null; onClearSelection?: () => void;
+}) {
   const [v, setV] = useState("");
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -272,8 +275,27 @@ export function AiPanel({ turns, busy, onSend, selectedLabel }: { turns: ChatTur
         <div ref={end} />
       </div>
       <form onSubmit={(e) => { e.preventDefault(); send(v); }} className="border-t border-zinc-200/80 p-2.5">
-        {selectedLabel && <div className="mb-1.5 px-1 text-[11px] text-zinc-400">Editing: <span className="font-medium text-zinc-600">{selectedLabel}</span></div>}
-        <div className="flex items-end gap-1.5 rounded-xl border border-zinc-200 bg-white p-1.5 shadow-[0_1px_2px_rgba(0,0,0,.03)] focus-within:border-brand-400 focus-within:ring-3 focus-within:ring-brand-500/15">
+        <div className="rounded-xl border border-zinc-200 bg-white p-1.5 shadow-[0_1px_2px_rgba(0,0,0,.03)] focus-within:border-brand-400 focus-within:ring-3 focus-within:ring-brand-500/15">
+          {/* What the AI will change: the selected section, or the whole email. */}
+          <div className="flex items-center gap-1.5 px-1 pb-1 pt-0.5">
+            {selectedLabel ? (
+              <span data-testid="ai-scope" className="inline-flex items-center gap-1 rounded-md bg-brand-50 py-0.5 pl-1.5 pr-0.5 text-[11.5px] font-medium text-brand-700 ring-1 ring-inset ring-brand-200">
+                <span className="text-brand-500 [&_svg]:h-3 [&_svg]:w-3">{selectedType ? SECTION_ICONS[selectedType] : null}</span>
+                {selectedLabel}
+                {onClearSelection && (
+                  <button type="button" onClick={onClearSelection} aria-label="Edit the whole email instead" title="Edit the whole email instead"
+                    className="ml-0.5 grid h-4 w-4 place-items-center rounded text-brand-400 transition hover:bg-brand-100 hover:text-brand-700">
+                    <X size={11} strokeWidth={2.5} />
+                  </button>
+                )}
+              </span>
+            ) : (
+              <span data-testid="ai-scope" className="inline-flex items-center gap-1 rounded-md bg-zinc-100 px-1.5 py-0.5 text-[11.5px] font-medium text-zinc-600">
+                <Mail size={12} className="text-zinc-400" /> Whole email
+              </span>
+            )}
+          </div>
+          <div className="flex items-end gap-1.5">
           <textarea
             value={v}
             onChange={(e) => setV(e.target.value)}
@@ -286,6 +308,7 @@ export function AiPanel({ turns, busy, onSend, selectedLabel }: { turns: ChatTur
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-zinc-900 text-white transition hover:bg-zinc-800 disabled:bg-zinc-200 disabled:text-zinc-400">
             <ArrowUp size={15} />
           </button>
+          </div>
         </div>
       </form>
     </div>

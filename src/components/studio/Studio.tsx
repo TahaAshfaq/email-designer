@@ -365,7 +365,7 @@ export function Studio() {
                 />
               )}
               {doc && leftTab === "ai" && (
-                <AiPanel turns={turns} busy={busy === "edit"} onSend={aiEdit} selectedLabel={selected ? SECTION_LABELS[selected.type] : null} />
+                <AiPanel turns={turns} busy={busy === "edit"} onSend={aiEdit} selectedLabel={selected ? SECTION_LABELS[selected.type] : null} selectedType={selected?.type ?? null} onClearSelection={() => setSelectedId(null)} />
               )}
             </div>
           </aside>

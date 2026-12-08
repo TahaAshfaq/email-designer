@@ -128,11 +128,11 @@ function eyebrow(ctx: Ctx, p: Palette, path: string, value: string, align: strin
   const label = ed(ctx, path, value);
   const content =
     ty.eyebrowStyle === "pill"
-      ? `<span style="display:inline-block;padding:6px 12px;border-radius:999px;background:${p.chipBg};color:${p.chipText};">${label}</span>`
+      ? `<span style="display:inline-block;padding:6px 12px;border-radius:999px;background:${p.accentFill};color:${p.onAccent};">${label}</span>`
       : label;
   return text(content, {
     align,
-    color: ty.eyebrowStyle === "pill" ? p.chipText : p.accentText,
+    color: ty.eyebrowStyle === "pill" ? p.onAccent : p.accentInk,
     "font-family": ctx.t.bodyFont,
     "font-size": "12px",
     "font-weight": "700",
@@ -308,7 +308,7 @@ const features: R<"features"> = (s, ctx, p) => {
       .map((it, i) => {
         const marker =
           s.variant === "numbered"
-            ? `<div style="width:32px;height:32px;line-height:32px;border-radius:50%;background:${ctx.t.primary};color:#fff;text-align:center;font-weight:700;font-size:14px;">${i + 1}</div>`
+            ? `<div style="width:32px;height:32px;line-height:32px;border-radius:50%;background:${p.accentFill};color:${p.onAccent};text-align:center;font-weight:700;font-size:14px;">${i + 1}</div>`
             : chip(it.icon ? ed(ctx, `${s.id}.items.${i}.icon`, it.icon) : "✓", p, ctx, 36);
         const last = i === s.items.length - 1;
         return `<tr><td valign="top" style="padding:0 16px ${last ? 0 : 22}px 0;width:40px;">${marker}</td><td valign="top" style="padding:${s.variant === "numbered" ? 5 : 7}px 0 ${last ? 0 : 22}px 0;">${titleHtml(i)}${bodyHtml(i)}</td></tr>`;
@@ -385,7 +385,7 @@ const stats: R<"stats"> = (s, ctx, p) => {
 const quote: R<"quote"> = (s, ctx, p) => {
   const align = s.variant === "large" ? "center" : s.align;
   const large = s.variant === "large";
-  const mark = `<div style="font-family:Georgia,serif;font-size:${large ? 64 : 48}px;line-height:0.8;color:${ctx.t.primary === p.bg ? p.heading : ctx.t.primary};height:${large ? 34 : 26}px;">&ldquo;</div>`;
+  const mark = `<div style="font-family:Georgia,serif;font-size:${large ? 64 : 48}px;line-height:0.8;color:${p.accentFill === p.bg ? p.heading : p.accentFill};height:${large ? 34 : 26}px;">&ldquo;</div>`;
   const q = `<div style="font-family:${attr(large ? ctx.t.headingFont : ctx.t.headingFont)};font-size:${large ? 26 : 20}px;line-height:1.45;font-weight:${large ? 500 : 500};letter-spacing:-0.01em;color:${p.heading};margin:14px 0 22px;">${ed(ctx, `${s.id}.quote`, s.quote)}</div>`;
   const who =
     `<table role="presentation" cellpadding="0" cellspacing="0" border="0" ${align === "center" ? 'align="center"' : ""}><tr>` +

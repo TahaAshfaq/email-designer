@@ -28,6 +28,14 @@ export function contrastRatio(a: string, b: string): number {
   const [l1, l2] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (l1 + 0.05) / (l2 + 0.05);
 }
+/** Move `fg` toward black or white until it reads on `bg` at the given contrast ratio. */
+export function ensureContrast(fg: string, bg: string, min = 4.5): string {
+  const toward = isDark(bg) ? "#FFFFFF" : "#000000";
+  let c = fg;
+  for (let i = 0; i < 20 && contrastRatio(c, bg) < min; i++) c = mix(c, toward, 0.12);
+  return c;
+}
+
 export function isDark(hex: string): boolean {
   return luminance(hex) < 0.4;
 }
@@ -51,6 +59,11 @@ export interface Palette {
   buttonText: string;
   chipBg: string;
   chipText: string;
+  /** Accent as a fill (badges, step numbers, quote marks) and the text colour that reads on it. */
+  accentFill: string;
+  onAccent: string;
+  /** Accent as text on this background, nudged until it is readable (4.5:1). */
+  accentInk: string;
 }
 
 export interface Tokens {
@@ -147,6 +160,9 @@ export function makeTokens(doc: EmailDoc, brand: Brand, opts: TokenOptions = {})
         buttonText: readableOn(buttonBg, white, darkInk, primary),
         chipBg: mix(fg, bg, 0.86),
         chipText: fg,
+        accentFill: accent,
+        onAccent: readableOn(accent, white, darkInk),
+        accentInk: ensureContrast(accent, bg),
       };
     }
     // On a light primary band (e.g. a pale dark-mode primary) a primary button would vanish:
@@ -166,6 +182,9 @@ export function makeTokens(doc: EmailDoc, brand: Brand, opts: TokenOptions = {})
       buttonText: readableOn(buttonBg, white, darkInk),
       chipBg: bgKey === "tint" ? surface : mix(primary, white, 0.9),
       chipText: mix(primary, darkInk, 0.25),
+      accentFill: accent,
+      onAccent: readableOn(accent, white, darkInk),
+      accentInk: ensureContrast(accent, bg),
     };
   };
 

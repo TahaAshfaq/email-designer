@@ -384,12 +384,15 @@ export function Studio() {
                 section={selected}
                 doc={doc}
                 brand={brand}
+                dark={darkPreview && brand.darkEnabled}
                 onPatch={(patch) => commit((d) => updateSection(d, selected.id, patch as Partial<Section>))}
               />
             ) : doc ? (
               <ThemeInspector
                 doc={doc}
                 brand={brand}
+                dark={darkPreview && brand.darkEnabled}
+                onBranding={() => setBrandOpen(true)}
                 onTheme={(p: Partial<Theme>) => commit((d) => ({ ...d, theme: { ...d.theme, ...p } }))}
               />
             ) : null}

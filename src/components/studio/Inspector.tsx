@@ -178,13 +178,15 @@ function ListManager({ label, itemName, items, title, onChange, make }: {
   );
 }
 
-export function SectionInspector({ section, doc, brand, onPatch }: {
+export function SectionInspector({ section, doc, brand, dark, onPatch }: {
   section: Section;
   doc: EmailDoc;
   brand: Brand;
+  /** Show swatches in the brand's dark mode colours (matches the dark preview). */
+  dark: boolean;
   onPatch: (patch: Record<string, unknown>) => void;
 }) {
-  const tokens = makeTokens(doc, brand);
+  const tokens = makeTokens(doc, brand, { dark });
   const r = section as unknown as Record<string, unknown>;
   const fields = FIELDS[section.type];
   // Optional text and links can be switched on or off; images are added by clicking them in the email.
@@ -215,10 +217,11 @@ export function SectionInspector({ section, doc, brand, onPatch }: {
           <div className="flex gap-1.5">
             {BG_OPTIONS.map((b) => {
               const c = tokens.palette(b.key).bg;
+              const name = dark && b.key === "surface" ? "Card" : b.label;
               return (
-                <button key={b.key} title={b.label} onClick={() => onPatch({ background: b.key })} className="group flex flex-1 flex-col items-center gap-1">
+                <button key={b.key} title={name} onClick={() => onPatch({ background: b.key })} className="group flex flex-1 flex-col items-center gap-1">
                   <span className={cx("h-7 w-full rounded-md border transition", section.background === b.key ? "border-brand-500 ring-2 ring-brand-500/30" : "border-zinc-200 group-hover:border-zinc-300")} style={{ background: c }} />
-                  <span className={cx("text-[10.5px]", section.background === b.key ? "font-semibold text-zinc-800" : "text-zinc-400")}>{b.label}</span>
+                  <span className={cx("text-[10.5px]", section.background === b.key ? "font-semibold text-zinc-800" : "text-zinc-400")}>{name}</span>
                 </button>
               );
             })}
@@ -275,8 +278,8 @@ const PRESETS: { key: Theme["preset"]; name: string; desc: string }[] = [
   { key: "playful", name: "Playful", desc: "Round & friendly" },
 ];
 
-function PresetSwatch({ k, brand }: { k: Theme["preset"]; brand: Brand }) {
-  const p = brand.primaryColor;
+function PresetSwatch({ k, primary }: { k: Theme["preset"]; primary: string }) {
+  const p = primary;
   const common = "h-full w-full rounded-md p-2 flex flex-col gap-1";
   if (k === "bold")
     return <div className={common} style={{ background: p }}><div className="h-2 w-10 rounded-sm bg-white/90" /><div className="h-2 w-7 rounded-sm bg-white/60" /><div className="mt-auto h-2.5 w-8 rounded-full bg-white" /></div>;
@@ -303,7 +306,7 @@ function ColorRow({ label, value, fallback, onChange }: { label: string; value: 
   );
 }
 
-export function ThemeInspector({ doc, brand, onTheme }: { doc: EmailDoc; brand: Brand; onTheme: (p: Partial<Theme>) => void }) {
+export function ThemeInspector({ doc, brand, dark, onTheme, onBranding }: { doc: EmailDoc; brand: Brand; dark: boolean; onTheme: (p: Partial<Theme>) => void; onBranding: () => void }) {
   const t = doc.theme;
   return (
     <div className="flex h-full flex-col">
@@ -319,7 +322,7 @@ export function ThemeInspector({ doc, brand, onTheme }: { doc: EmailDoc; brand: 
             {PRESETS.map((p) => (
               <button key={p.key} onClick={() => onTheme({ preset: p.key, ...(p.key === "editorial" && !t.headingFont ? { headingFont: "fraunces" } : p.key !== "editorial" && t.preset === "editorial" && t.headingFont === "fraunces" ? { headingFont: null } : {}) })}
                 className={cx("rounded-xl border p-1.5 text-left transition", t.preset === p.key ? "border-brand-500 ring-2 ring-brand-500/25" : "border-zinc-200 hover:border-zinc-300")}>
-                <div className="h-14"><PresetSwatch k={p.key} brand={brand} /></div>
+                <div className="h-14"><PresetSwatch k={p.key} primary={dark ? brand.dark.primaryColor : (t.primaryColor ?? brand.primaryColor)} /></div>
                 <div className="px-1 pb-0.5 pt-1.5">
                   <div className="text-[12.5px] font-semibold text-zinc-800">{p.name}</div>
                   <div className="text-[11px] text-zinc-400">{p.desc}</div>
@@ -347,12 +350,31 @@ export function ThemeInspector({ doc, brand, onTheme }: { doc: EmailDoc; brand: 
           </Field>
         </div>
 
-        <div className="space-y-2.5">
-          <div className="text-[12px] font-medium text-zinc-600">Colors for this email</div>
-          <ColorRow label="Primary" value={t.primaryColor} fallback={brand.primaryColor} onChange={(primaryColor) => onTheme({ primaryColor })} />
-          <ColorRow label="Accent" value={t.accentColor} fallback={brand.accentColor} onChange={(accentColor) => onTheme({ accentColor })} />
-          <ColorRow label="Page background" value={t.canvasColor} fallback={brand.canvasColor} onChange={(canvasColor) => onTheme({ canvasColor })} />
-        </div>
+        {dark ? (
+          // In the dark preview the colours come from the brand's dark set, not per-email overrides.
+          <div className="space-y-2.5">
+            <div className="text-[12px] font-medium text-zinc-600">Dark mode colors</div>
+            {([["Primary", brand.dark.primaryColor], ["Secondary", brand.dark.secondaryColor], ["Accent", brand.dark.accentColor], ["Page background", brand.dark.canvasColor], ["Card background", brand.dark.surfaceColor], ["Text", brand.dark.inkColor]] as const).map(([label, c]) => (
+              <div key={label} className="flex items-center gap-2.5">
+                <span className="h-7 w-7 shrink-0 rounded-md ring-1 ring-zinc-900/10" style={{ background: c }} />
+                <div className="flex-1">
+                  <div className="text-[12.5px] font-medium text-zinc-700">{label}</div>
+                  <div className="font-mono text-[11px] uppercase text-zinc-400">{c}</div>
+                </div>
+              </div>
+            ))}
+            <p className="text-[11.5px] leading-relaxed text-zinc-500">
+              These come from your brand. <button type="button" onClick={onBranding} className="font-medium text-brand-600 hover:text-brand-700">Edit in Branding</button>
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            <div className="text-[12px] font-medium text-zinc-600">Colors for this email</div>
+            <ColorRow label="Primary" value={t.primaryColor} fallback={brand.primaryColor} onChange={(primaryColor) => onTheme({ primaryColor })} />
+            <ColorRow label="Accent" value={t.accentColor} fallback={brand.accentColor} onChange={(accentColor) => onTheme({ accentColor })} />
+            <ColorRow label="Page background" value={t.canvasColor} fallback={brand.canvasColor} onChange={(canvasColor) => onTheme({ canvasColor })} />
+          </div>
+        )}
       </div>
     </div>
   );

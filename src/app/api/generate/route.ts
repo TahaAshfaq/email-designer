@@ -2,8 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { SYSTEM_PROMPT, editMessage, userMessage } from "@/lib/ai/prompt";
-import { normalizeDoc } from "@/lib/email/defaults";
-import { Brand } from "@/lib/email/schema";
+import { normalizeBrand, normalizeDoc } from "@/lib/email/defaults";
 
 export const maxDuration = 300;
 
@@ -14,7 +13,7 @@ const EFFORT =(process.env.CLAUDE_EFFORT ?? "medium") as "low" | "medium" | "hig
 const Body = z.discriminatedUnion("mode", [
   z.object({
     mode: z.literal("generate"),
-    brand: Brand,
+    brand: z.unknown(),
     input: z.object({
       prompt: z.string().min(3).max(4000),
       emailType: z.string().nullable(),
@@ -25,7 +24,7 @@ const Body = z.discriminatedUnion("mode", [
   }),
   z.object({
     mode: z.literal("edit"),
-    brand: Brand,
+    brand: z.unknown(),
     doc: z.unknown(),
     instruction: z.string().min(2).max(2000),
     selectedId: z.string().nullable(),
@@ -36,7 +35,7 @@ const JSON_REPLY_INSTRUCTION = `
 
 Reply with ONLY the EmailDoc as one JSON object in a \`\`\`json code block, no other text. Shape:
 {"subject": string, "preheader": string,
- "theme": {"preset", "layout", "corners", "buttonShape", "headingFont", "bodyFont", "primaryColor": null, "accentColor": null, "canvasColor": null},
+ "theme": {"preset", "layout", "corners", "buttonShape", "headingFont": null, "bodyFont": null, "primaryColor": null, "accentColor": null, "canvasColor": null},
  "sections": [{"id", "type", "variant", "background", "padding", "align", ...that type's fields}]}
 Use null for an empty optional field. Links are {"label", "url"}.`;
 
@@ -57,7 +56,7 @@ export async function POST(req: Request) {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   const body = parsed.data;
-  const brand = body.brand;
+  const brand = normalizeBrand(body.brand);
 
   const content =
     body.mode === "generate"

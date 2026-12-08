@@ -6,10 +6,13 @@
  * click-to-select and inline text editing. Those are never present in exported HTML.
  */
 import { Brand, EmailDoc, Link, Section, SectionOf } from "./schema";
-import { Palette, Tokens, WEB_FONTS, makeTokens, mix } from "./tokens";
+import { getFont, googleFontsUrl } from "./fonts";
+import { Palette, Tokens, makeTokens, mix } from "./tokens";
 
 export interface RenderOptions {
   editable?: boolean;
+  /** Render with the brand's dark mode colours (editor preview). */
+  dark?: boolean;
 }
 
 interface Ctx {
@@ -513,7 +516,7 @@ const RENDERERS: { [K in Section["type"]]: R<K> } = {
 // ---------- document ----------
 
 export function renderMjml(doc: EmailDoc, brand: Brand, opts: RenderOptions = {}): string {
-  const t = makeTokens(doc, brand);
+  const t = makeTokens(doc, brand, { dark: !!opts.dark });
   const ctx: Ctx = { t, brand, doc, editable: !!opts.editable };
   const card = doc.theme.layout === "card";
 
@@ -553,8 +556,11 @@ export function renderMjml(doc: EmailDoc, brand: Brand, opts: RenderOptions = {}
 
   if (card) out.push(`<mj-section background-color="${t.canvas}" padding="12px 0"><mj-column><mj-spacer height="12px" /></mj-column></mj-section>`);
 
-  const fonts = new Set([doc.theme.headingFont, doc.theme.bodyFont]);
-  const fontTags = [...fonts].map((f) => `<mj-font name="${f}" href="${WEB_FONTS[f]}" />`).join("");
+  const fontTags = [...new Set(t.fontIds)]
+    .map((id) => ({ f: getFont(id), href: googleFontsUrl([id]) }))
+    .filter((x) => x.href)
+    .map(({ f, href }) => `<mj-font name="${esc(f.name)}" href="${attr(href!)}" />`)
+    .join("");
   const ink = t.palette("surface");
 
   return `<mjml lang="en">

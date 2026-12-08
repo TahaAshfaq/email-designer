@@ -1,7 +1,7 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- small static SVG icons from /public */
-import { ChevronDown, Code2, Download, Monitor, Smartphone } from "lucide-react";
+import { ChevronDown, Code2, Download, Monitor, Moon, Smartphone, Sun } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { MenuItem, Popover, cx } from "../ui";
 import type { Device } from "./Canvas";
@@ -39,12 +39,14 @@ function ProjectName({ value, onRename }: { value: string; onRename: (v: string)
 }
 
 export function TopBar({
-  className, hasDoc, device, onDevice, projectName, onRename, onNew, onBranding, onCopyGmail, onCopyHtml, onDownload,
+  className, hasDoc, device, onDevice, dark, onDark, projectName, onRename, onNew, onBranding, onCopyGmail, onCopyHtml, onDownload,
 }: {
   className?: string;
   hasDoc: boolean;
   device: Device;
   onDevice: (d: Device) => void;
+  dark: boolean;
+  onDark: (dark: boolean) => void;
   projectName: string;
   onRename: (name: string) => void;
   onNew: () => void;
@@ -92,7 +94,7 @@ export function TopBar({
 
       {/* centre: device toggle */}
       {hasDoc && (
-        <div className="absolute left-1/2 hidden -translate-x-1/2 md:block">
+        <div className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-2 md:flex">
           <div className="flex rounded-lg bg-zinc-100 p-0.5">
             {(["desktop", "mobile"] as const).map((d) => (
               <button
@@ -105,6 +107,24 @@ export function TopBar({
                 )}
               >
                 {d === "desktop" ? <Monitor size={13} /> : <Smartphone size={13} />} {d === "desktop" ? "Desktop" : "Mobile"}
+              </button>
+            ))}
+          </div>
+          {/* Preview the email in light or dark mode (uses the brand's dark colours). */}
+          <div className="flex rounded-lg bg-zinc-100 p-0.5">
+            {([[false, <Sun key="l" size={13} />, "Light mode preview"], [true, <Moon key="d" size={13} />, "Dark mode preview"]] as const).map(([isDark, icon, label]) => (
+              <button
+                key={label}
+                onClick={() => onDark(isDark)}
+                aria-pressed={dark === isDark}
+                aria-label={label}
+                title={label}
+                className={cx(
+                  "flex h-7 w-8 items-center justify-center rounded-md transition",
+                  dark === isDark ? "bg-white text-zinc-900 shadow-[0_1px_2px_rgba(0,0,0,.08)]" : "text-zinc-500 hover:text-zinc-800",
+                )}
+              >
+                {icon}
               </button>
             ))}
           </div>

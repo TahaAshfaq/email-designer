@@ -1,3 +1,4 @@
+import { fontId } from "./fonts";
 import {
   Brand,
   EmailDoc,
@@ -18,8 +19,8 @@ export const DEFAULT_THEME: Theme = {
   layout: "card",
   corners: "soft",
   buttonShape: "rounded",
-  headingFont: "sans",
-  bodyFont: "sans",
+  headingFont: null,
+  bodyFont: null,
   primaryColor: null,
   accentColor: null,
   canvasColor: null,
@@ -30,11 +31,20 @@ export const DEFAULT_BRAND: Brand = {
   logoUrl: null,
   website: "https://example.com",
   primaryColor: "#4F46E5",
+  secondaryColor: "#8B5CF6",
   accentColor: "#F59E0B",
   inkColor: "#0F172A",
   canvasColor: "#F4F4F5",
-  headingFont: "sans",
-  bodyFont: "sans",
+  dark: {
+    primaryColor: "#818CF8",
+    secondaryColor: "#A78BFA",
+    accentColor: "#FBBF24",
+    canvasColor: "#09090B",
+    surfaceColor: "#18181B",
+    inkColor: "#F4F4F5",
+  },
+  headingFont: "inter",
+  bodyFont: "inter",
   voice: "Confident, warm and concise. Plain words, no hype, short sentences.",
   address: "100 Market Street, San Francisco, CA",
 };
@@ -155,8 +165,8 @@ export function normalizeDoc(raw: unknown, brand: Brand): EmailDoc {
     layout: oneOf(t.layout, ["card", "full"] as const, DEFAULT_THEME.layout),
     corners: oneOf(t.corners, ["sharp", "soft", "round"] as const, DEFAULT_THEME.corners),
     buttonShape: oneOf(t.buttonShape, ["pill", "rounded", "square"] as const, DEFAULT_THEME.buttonShape),
-    headingFont: oneOf(t.headingFont, ["sans", "serif", "mono"] as const, brand.headingFont),
-    bodyFont: oneOf(t.bodyFont, ["sans", "serif", "mono"] as const, brand.bodyFont),
+    headingFont: themeFont(t.headingFont),
+    bodyFont: themeFont(t.bodyFont),
     primaryColor: isHex(t.primaryColor) ? (t.primaryColor as string) : null,
     accentColor: isHex(t.accentColor) ? (t.accentColor as string) : null,
     canvasColor: isHex(t.canvasColor) ? (t.canvasColor as string) : null,
@@ -178,6 +188,44 @@ function isNullable(type: SectionType, key: string): boolean {
   const schema = SectionSchema.options.find((o) => o.shape.type.value === type);
   const field = schema?.shape[key as keyof typeof schema.shape] as { safeParse?: (v: unknown) => { success: boolean } } | undefined;
   return !!field?.safeParse?.(null).success;
+}
+
+/** A theme font: a known font id, or null to use the brand font ("sans" from older docs too). */
+function themeFont(v: unknown): string | null {
+  if (typeof v !== "string" || v === "sans" || !v) return null;
+  const id = fontId(v, "");
+  return id || null;
+}
+
+const hexOr = (v: unknown, d: string) => (isHex(v) ? (v as string) : d);
+
+/** Brands saved by older versions lack newer fields: fill them in and map old font names. */
+export function normalizeBrand(raw: unknown): Brand {
+  const r = isObj(raw) ? raw : {};
+  const d = isObj(r.dark) ? r.dark : {};
+  const D = DEFAULT_BRAND;
+  return {
+    name: str(r.name, D.name) || D.name,
+    logoUrl: nstr(r.logoUrl),
+    website: nstr(r.website),
+    primaryColor: hexOr(r.primaryColor, D.primaryColor),
+    secondaryColor: hexOr(r.secondaryColor, D.secondaryColor),
+    accentColor: hexOr(r.accentColor, D.accentColor),
+    inkColor: hexOr(r.inkColor, D.inkColor),
+    canvasColor: hexOr(r.canvasColor, D.canvasColor),
+    dark: {
+      primaryColor: hexOr(d.primaryColor, D.dark.primaryColor),
+      secondaryColor: hexOr(d.secondaryColor, D.dark.secondaryColor),
+      accentColor: hexOr(d.accentColor, D.dark.accentColor),
+      canvasColor: hexOr(d.canvasColor, D.dark.canvasColor),
+      surfaceColor: hexOr(d.surfaceColor, D.dark.surfaceColor),
+      inkColor: hexOr(d.inkColor, D.dark.inkColor),
+    },
+    headingFont: fontId(r.headingFont, D.headingFont),
+    bodyFont: fontId(r.bodyFont, D.bodyFont),
+    voice: str(r.voice, D.voice),
+    address: nstr(r.address),
+  };
 }
 
 export function isHex(v: unknown): boolean {

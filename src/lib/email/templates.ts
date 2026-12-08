@@ -24,7 +24,7 @@ export const TEMPLATES: Template[] = [
         {
           subject: `Introducing Workflows — automate the busywork`,
           preheader: "Build multi-step automations in minutes. No code, no tickets.",
-          theme: { preset: "bold", layout: "card", corners: "round", buttonShape: "pill", headingFont: "sans", bodyFont: "sans" },
+          theme: { preset: "bold", layout: "card", corners: "round", buttonShape: "pill" },
           sections: [
             { type: "header", variant: "logo-left-links", background: "canvas", padding: "compact", links: [{ label: "Product", url: site(b) }, { label: "Pricing", url: site(b) }] },
             {
@@ -71,7 +71,7 @@ export const TEMPLATES: Template[] = [
         {
           subject: "The March Edit: what we shipped, what we learned",
           preheader: "Three launches, one lesson, and a reading list.",
-          theme: { preset: "editorial", layout: "card", corners: "soft", buttonShape: "rounded", headingFont: "serif", bodyFont: "sans" },
+          theme: { preset: "editorial", layout: "card", corners: "soft", buttonShape: "rounded", headingFont: "fraunces" },
           sections: [
             { type: "header", variant: "logo-center", background: "canvas", padding: "compact" },
             {
@@ -117,7 +117,7 @@ export const TEMPLATES: Template[] = [
         {
           subject: "Idea for cutting onboarding time at Acme",
           preheader: "A 2-minute read, no deck attached.",
-          theme: { preset: "minimal", layout: "full", corners: "soft", buttonShape: "rounded", headingFont: "sans", bodyFont: "sans" },
+          theme: { preset: "minimal", layout: "full", corners: "soft", buttonShape: "rounded" },
           sections: [
             {
               type: "text", variant: "default", background: "surface", padding: "normal", align: "left", heading: null,
@@ -154,7 +154,7 @@ export const TEMPLATES: Template[] = [
         {
           subject: "You're invited: Builders' Night, SF — March 12",
           preheader: "Demos, dinner and good company. 60 seats.",
-          theme: { preset: "playful", layout: "card", corners: "round", buttonShape: "pill", headingFont: "sans", bodyFont: "sans" },
+          theme: { preset: "playful", layout: "card", corners: "round", buttonShape: "pill" },
           sections: [
             { type: "header", variant: "logo-center", background: "canvas", padding: "compact" },
             {

@@ -5,7 +5,8 @@ import {
 } from "lucide-react";
 import { Brand, EmailDoc, Link, SECTION_VARIANTS, Section, SectionBackground, Theme } from "@/lib/email/schema";
 import { makeTokens } from "@/lib/email/tokens";
-import { Button, CommitInput, Field, IconButton, Segmented, cx, inputCls } from "../ui";
+import { FontPicker } from "../FontPicker";
+import { Button, CommitInput, Field, IconButton, Segmented, cx } from "../ui";
 
 // ---------- field config ----------
 
@@ -324,7 +325,7 @@ export function ThemeInspector({ doc, brand, onTheme, onMeta }: { doc: EmailDoc;
           <div className="mb-2 text-[12px] font-medium text-zinc-600">Style</div>
           <div className="grid grid-cols-2 gap-2">
             {PRESETS.map((p) => (
-              <button key={p.key} onClick={() => onTheme({ preset: p.key, ...(p.key === "editorial" ? { headingFont: "serif" } : p.key !== t.preset && t.headingFont === "serif" ? { headingFont: "sans" } : {}) })}
+              <button key={p.key} onClick={() => onTheme({ preset: p.key, ...(p.key === "editorial" && !t.headingFont ? { headingFont: "fraunces" } : p.key !== "editorial" && t.preset === "editorial" && t.headingFont === "fraunces" ? { headingFont: null } : {}) })}
                 className={cx("rounded-xl border p-1.5 text-left transition", t.preset === p.key ? "border-brand-500 ring-2 ring-brand-500/25" : "border-zinc-200 hover:border-zinc-300")}>
                 <div className="h-14"><PresetSwatch k={p.key} brand={brand} /></div>
                 <div className="px-1 pb-0.5 pt-1.5">
@@ -346,18 +347,12 @@ export function ThemeInspector({ doc, brand, onTheme, onMeta }: { doc: EmailDoc;
           <Field label="Buttons">
             <Segmented value={t.buttonShape} onChange={(buttonShape) => onTheme({ buttonShape })} options={[{ value: "square", label: "Square" }, { value: "rounded", label: "Rounded" }, { value: "pill", label: "Pill" }]} />
           </Field>
-          <div className="grid grid-cols-2 gap-2">
-            <Field label="Headings">
-              <select className={inputCls} value={t.headingFont} onChange={(e) => onTheme({ headingFont: e.target.value as Theme["headingFont"] })}>
-                <option value="sans">Sans (Inter)</option><option value="serif">Serif (Fraunces)</option><option value="mono">Mono</option>
-              </select>
-            </Field>
-            <Field label="Body">
-              <select className={inputCls} value={t.bodyFont} onChange={(e) => onTheme({ bodyFont: e.target.value as Theme["bodyFont"] })}>
-                <option value="sans">Sans (Inter)</option><option value="serif">Serif (Fraunces)</option><option value="mono">Mono</option>
-              </select>
-            </Field>
-          </div>
+          <Field label="Heading font">
+            <FontPicker label="Heading font" value={t.headingFont} brandFont={brand.headingFont} onChange={(headingFont) => onTheme({ headingFont })} />
+          </Field>
+          <Field label="Body font">
+            <FontPicker label="Body font" value={t.bodyFont} brandFont={brand.bodyFont} onChange={(bodyFont) => onTheme({ bodyFont })} />
+          </Field>
         </div>
 
         <div className="space-y-2.5">

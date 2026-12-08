@@ -178,15 +178,17 @@ export const StylePreset = z.enum(["minimal", "bold", "editorial", "playful"]);
 export const Layout = z.enum(["card", "full"]);
 export const Corners = z.enum(["sharp", "soft", "round"]);
 export const ButtonShape = z.enum(["pill", "rounded", "square"]);
-export const FontStyle = z.enum(["sans", "serif", "mono"]);
+/** A font id from src/lib/email/fonts.ts (e.g. "inter", "playfair-display"). */
+export const FontId = z.string();
 
 export const Theme = z.object({
   preset: StylePreset,
   layout: Layout,
   corners: Corners,
   buttonShape: ButtonShape,
-  headingFont: FontStyle,
-  bodyFont: FontStyle,
+  /** Font ids for this email only; null means use the brand fonts. */
+  headingFont: nstr(),
+  bodyFont: nstr(),
   /** Overrides for this email only; null means use the brand value. */
   primaryColor: nstr(),
   accentColor: nstr(),
@@ -209,16 +211,30 @@ export type EmailDoc = z.infer<typeof EmailDoc>;
 export type SectionOf<T extends SectionType> = Extract<Section, { type: T }>;
 
 /** Brand identity, set once and reused for every email. */
+/** Colour tokens. The same five names exist for light and dark mode. */
+export const ColorTokens = z.object({
+  primaryColor: z.string(),
+  secondaryColor: z.string(),
+  accentColor: z.string(),
+  canvasColor: z.string(),
+  inkColor: z.string(),
+});
+export type ColorTokens = z.infer<typeof ColorTokens>;
+
+/** Brand identity, set once and reused for every email. */
 export const Brand = z.object({
   name: z.string(),
   logoUrl: nstr(),
   website: nstr(),
   primaryColor: z.string(),
+  secondaryColor: z.string(),
   accentColor: z.string(),
   inkColor: z.string(),
   canvasColor: z.string(),
-  headingFont: FontStyle,
-  bodyFont: FontStyle,
+  /** Dark mode colours, plus the card colour emails sit on in dark mode. */
+  dark: ColorTokens.extend({ surfaceColor: z.string() }),
+  headingFont: FontId,
+  bodyFont: FontId,
   voice: z.string(),
   address: nstr(),
 });

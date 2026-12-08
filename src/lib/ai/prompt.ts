@@ -1,3 +1,4 @@
+import { getFont } from "../email/fonts";
 import { Brand, EmailDoc } from "../email/schema";
 
 /**
@@ -36,8 +37,10 @@ Body text supports light markdown: blank line between paragraphs, "- " bullet li
 # Theme
 - preset: "minimal" (clean, neutral, product-led: SaaS, B2B, updates), "bold" (big type, color blocks: launches, promotions, sales events), "editorial" (serif headlines, warm paper canvas: newsletters, stories, founder letters), "playful" (rounded, tinted, friendly: consumer, community, events).
 - layout: "card" (white card on a canvas; best for marketing) or "full" (plain full-width; best for personal 1:1 emails like sales outreach and follow-ups, which must look hand-written).
-- corners: "sharp" | "soft" | "round". buttonShape: "pill" | "rounded" | "square". headingFont/bodyFont: "sans" | "serif" | "mono".
+- corners: "sharp" | "soft" | "round". buttonShape: "pill" | "rounded" | "square".
+- headingFont, bodyFont: leave null to use the brand fonts. Only set them if the user asks for a different font; then use a font id such as "inter", "poppins", "playfair-display", "merriweather", "lora", "dm-sans", "montserrat", "jetbrains-mono".
 - primaryColor, accentColor, canvasColor: leave null to use the brand colors. Only override if the user asks for different colors.
+- Brand colors: primary fills buttons and solid "primary" bands; secondary tints "tint" backgrounds; accent is for small highlights.
 
 # Design rules
 1. Structure follows purpose. Pick the shortest structure that does the job:
@@ -71,8 +74,8 @@ export function userMessage(input: GenerateInput, brand: Brand): string {
     `<brand>`,
     `Name: ${brand.name}`,
     `Website: ${brand.website ?? "none"}`,
-    `Primary color: ${brand.primaryColor}; accent: ${brand.accentColor}; ink: ${brand.inkColor}; canvas: ${brand.canvasColor}`,
-    `Preferred fonts: headings ${brand.headingFont}, body ${brand.bodyFont}`,
+    `Colors: primary ${brand.primaryColor}; secondary ${brand.secondaryColor}; accent ${brand.accentColor}; text ${brand.inkColor}; page background ${brand.canvasColor}`,
+    `Fonts: headings ${getFont(brand.headingFont).name}, body ${getFont(brand.bodyFont).name}`,
     `Voice: ${brand.voice}`,
     `Postal address (for footers): ${brand.address ?? "none"}`,
     `</brand>`,

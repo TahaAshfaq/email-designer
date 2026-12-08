@@ -8,7 +8,7 @@ import {
   SECTION_LABELS, duplicateSection, removeByPath, insertSection, moveSection, moveSectionTo, removeSection, setByPath, updateSection,
 } from "@/lib/editor/ops";
 import { injectPreview } from "@/lib/editor/previewScript";
-import { DEFAULT_BRAND, newSection, normalizeDoc } from "@/lib/email/defaults";
+import { DEFAULT_BRAND, newSection, normalizeBrand, normalizeDoc } from "@/lib/email/defaults";
 import { Brand, EmailDoc, Section, SectionType, Theme } from "@/lib/email/schema";
 import { Template } from "@/lib/email/templates";
 import { Toast, cx } from "../ui";
@@ -97,6 +97,7 @@ export function Studio() {
   const [hydrated, setHydrated] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [device, setDevice] = useState<Device>("desktop");
+  const [darkPreview, setDarkPreview] = useState(false);
   const [leftTab, setLeftTab] = useState<"sections" | "ai">("ai");
   const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [busy, setBusy] = useState<"generate" | "edit" | null>(null);
@@ -123,7 +124,7 @@ export function Studio() {
   useEffect(() => {
     try {
       const b = localStorage.getItem(LS_BRAND);
-      const parsedBrand = b ? { ...DEFAULT_BRAND, ...JSON.parse(b) } : DEFAULT_BRAND;
+      const parsedBrand = b ? normalizeBrand(JSON.parse(b)) : DEFAULT_BRAND;
       setBrand(parsedBrand);
       setProjectName(localStorage.getItem(LS_NAME) ?? "");
       const d = localStorage.getItem(LS_DOC);
@@ -160,7 +161,7 @@ export function Studio() {
     const id = ++reqId.current;
     const t = setTimeout(async () => {
       try {
-        const r = await api<{ html: string }>("/api/render", { doc, brand, editable: true });
+        const r = await api<{ html: string }>("/api/render", { doc, brand, editable: true, dark: darkPreview });
         if (id === reqId.current) setHtml(injectPreview(r.html, labels, selectedId));
       } catch (e) {
         if (id === reqId.current) setError((e as Error).message);
@@ -169,7 +170,7 @@ export function Studio() {
     return () => clearTimeout(t);
     // selectedId deliberately excluded: selection is synced by postMessage, not a re-render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doc, brand, labels, renderTick]);
+  }, [doc, brand, labels, renderTick, darkPreview]);
 
   // ---------- keyboard ----------
   useEffect(() => {
@@ -293,6 +294,8 @@ export function Studio() {
         hasDoc={!!doc}
         device={device}
         onDevice={setDevice}
+        dark={darkPreview}
+        onDark={setDarkPreview}
         projectName={projectName}
         onRename={setProjectName}
         onNew={() => { if (!doc || confirm("Start a new email? The current one will be cleared.")) { replaceDoc(null); setTurns([]); setSelectedId(null); setError(null); setProjectName(""); } }}

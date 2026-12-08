@@ -10,8 +10,8 @@ export interface CompileResult {
 }
 
 /** EmailDoc -> final email HTML (server-side). */
-export async function compileEmail(doc: EmailDoc, brand: Brand, editable = false): Promise<CompileResult> {
-  const mjml = renderMjml(doc, brand, { editable });
+export async function compileEmail(doc: EmailDoc, brand: Brand, editable = false, dark = false): Promise<CompileResult> {
+  const mjml = renderMjml(doc, brand, { editable, dark });
   const out = await mjml2html(mjml, { validationLevel: "soft", minify: false, keepComments: false });
   const html = out.html;
   return {

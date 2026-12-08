@@ -1,3 +1,4 @@
+import { getFont } from "./fonts";
 import { Brand, EmailDoc, SectionBackground } from "./schema";
 
 // ---------- colour helpers ----------
@@ -35,20 +36,6 @@ export function readableOn(bg: string, ...candidates: string[]): string {
   return candidates.reduce((best, c) => (contrastRatio(c, bg) > contrastRatio(best, bg) ? c : best));
 }
 
-// ---------- fonts ----------
-
-export const FONT_STACKS = {
-  sans: "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
-  serif: "Fraunces, 'Iowan Old Style', Georgia, 'Times New Roman', serif",
-  mono: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
-} as const;
-
-export const WEB_FONTS = {
-  sans: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap",
-  serif: "https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&display=swap",
-  mono: "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap",
-} as const;
-
 // ---------- design tokens ----------
 
 export interface Palette {
@@ -76,6 +63,8 @@ export interface Tokens {
   buttonRadius: string;
   headingFont: string;
   bodyFont: string;
+  /** Font ids used, for loading web fonts. */
+  fontIds: string[];
   type: {
     h1: number; h1Line: number; h1Weight: number; h1Tracking: string;
     h2: number; h2Weight: number; h2Tracking: string;
@@ -86,18 +75,31 @@ export interface Tokens {
   palette: (bg: SectionBackground) => Palette;
 }
 
-export function makeTokens(doc: EmailDoc, brand: Brand): Tokens {
-  const t = doc.theme;
-  const primary = t.primaryColor ?? brand.primaryColor;
-  const accent = t.accentColor ?? brand.accentColor;
-  const ink = brand.inkColor;
-  const white = "#FFFFFF";
+export interface TokenOptions {
+  /** Use the brand's dark mode colours (editor preview of the email in dark mode). */
+  dark?: boolean;
+}
 
-  let canvas = t.canvasColor ?? brand.canvasColor;
-  if (!t.canvasColor && t.preset === "editorial") canvas = mix(canvas, "#F3EBDD", 0.55);
-  if (!t.canvasColor && t.preset === "playful") canvas = mix(primary, white, 0.9);
-  const surface = t.layout === "full" ? white : white;
-  if (t.layout === "full" && !t.canvasColor) canvas = white;
+export function makeTokens(doc: EmailDoc, brand: Brand, opts: TokenOptions = {}): Tokens {
+  const t = doc.theme;
+  const white = "#FFFFFF";
+  const dark = !!opts.dark;
+  const D = brand.dark;
+
+  // Colour tokens. Per-email overrides apply to the light version; dark mode uses the brand's dark set.
+  const primary = dark ? D.primaryColor : (t.primaryColor ?? brand.primaryColor);
+  const secondary = dark ? D.secondaryColor : brand.secondaryColor;
+  const accent = dark ? D.accentColor : (t.accentColor ?? brand.accentColor);
+  const ink = dark ? D.inkColor : brand.inkColor; // main text colour
+  const surface = dark ? D.surfaceColor : white; // the email card
+  let canvas = dark ? D.canvasColor : (t.canvasColor ?? brand.canvasColor);
+  if (!dark && !t.canvasColor && t.preset === "editorial") canvas = mix(canvas, "#F3EBDD", 0.55);
+  if (!dark && !t.canvasColor && t.preset === "playful") canvas = mix(secondary, white, 0.9);
+  if (t.layout === "full" && !t.canvasColor) canvas = surface;
+
+  // Text colours to choose between on any background: the light-mode ink and a light text colour.
+  const darkInk = brand.inkColor;
+  const lightInk = dark ? D.inkColor : white;
 
   const radius = { sharp: 0, soft: 10, round: 18 }[t.corners];
   const buttonRadius = { pill: "999px", rounded: `${Math.max(6, Math.min(radius, 10))}px`, square: "0px" }[t.buttonShape];
@@ -120,45 +122,53 @@ export function makeTokens(doc: EmailDoc, brand: Brand): Tokens {
     eyebrowTracking: "0.12em",
   };
 
-  const darkBg = mix(ink, "#000000", 0.15);
+  // Section backgrounds. "Tint" is built from the secondary colour.
+  const tintBg = dark ? mix(secondary, surface, 0.82) : mix(secondary, white, 0.9);
+  const darkBand = dark ? mix(surface, "#000000", 0.45) : mix(darkInk, "#000000", 0.15);
 
   const palette = (bgKey: SectionBackground): Palette => {
-    const bg = { surface, tint: mix(primary, white, 0.93), primary, dark: darkBg, canvas }[bgKey];
-    if (isDark(bg)) {
-      const heading = white;
-      const onPrimaryButton = bgKey === "primary";
-      const buttonBg = onPrimaryButton ? white : contrastRatio(primary, bg) >= 2.2 ? primary : accent;
+    const bg = { surface, tint: tintBg, primary, dark: darkBand, canvas }[bgKey];
+    const fg = readableOn(bg, lightInk, darkInk);
+    if (fg === lightInk && isDark(bg)) {
+      const onPrimary = bgKey === "primary";
+      const buttonBg = onPrimary ? lightInk : contrastRatio(primary, bg) >= 2.2 ? primary : accent;
       return {
         bg,
-        heading,
-        text: mix(white, bg, 0.12),
-        muted: mix(white, bg, 0.32),
-        subtle: mix(white, bg, 0.5),
-        border: mix(white, bg, 0.8),
-        tint: mix(white, bg, 0.9),
-        accentText: bgKey === "primary" ? mix(white, bg, 0.15) : readableOn(bg, mix(primary, white, 0.35), accent, white),
+        heading: fg,
+        text: mix(fg, bg, 0.12),
+        muted: mix(fg, bg, 0.32),
+        subtle: mix(fg, bg, 0.5),
+        border: mix(fg, bg, 0.8),
+        tint: mix(fg, bg, 0.9),
+        accentText: onPrimary ? mix(fg, bg, 0.15) : readableOn(bg, primary, mix(primary, white, 0.35), accent, fg),
         buttonBg,
-        buttonText: readableOn(buttonBg, white, ink, primary),
-        chipBg: mix(white, bg, 0.86),
-        chipText: white,
+        buttonText: readableOn(buttonBg, white, darkInk, primary),
+        chipBg: mix(fg, bg, 0.86),
+        chipText: fg,
       };
     }
-    const tintOnThis = bgKey === "tint" ? white : mix(primary, white, 0.93);
+    // On a light primary band (e.g. a pale dark-mode primary) a primary button would vanish:
+    // use the text colour for the button and links there instead.
+    const onPrimary = bgKey === "primary";
+    const buttonBg = onPrimary ? fg : primary;
     return {
       bg,
-      heading: ink,
-      text: mix(ink, white, 0.16),
-      muted: mix(ink, white, 0.42),
-      subtle: mix(ink, white, 0.58),
-      border: mix(ink, white, 0.88),
-      tint: tintOnThis,
-      accentText: readableOn(bg, primary, mix(primary, ink, 0.35)),
-      buttonBg: primary,
-      buttonText: readableOn(primary, white, ink),
-      chipBg: bgKey === "tint" ? white : mix(primary, white, 0.9),
-      chipText: mix(primary, ink, 0.25),
+      heading: fg,
+      text: mix(fg, bg, 0.16),
+      muted: mix(fg, bg, 0.42),
+      subtle: mix(fg, bg, 0.58),
+      border: mix(fg, bg, 0.88),
+      tint: bgKey === "tint" ? surface : mix(secondary, white, 0.9),
+      accentText: onPrimary ? mix(fg, bg, 0.1) : readableOn(bg, primary, mix(primary, darkInk, 0.35)),
+      buttonBg,
+      buttonText: readableOn(buttonBg, white, darkInk),
+      chipBg: bgKey === "tint" ? surface : mix(primary, white, 0.9),
+      chipText: mix(primary, darkInk, 0.25),
     };
   };
+
+  const headingId = t.headingFont ?? brand.headingFont;
+  const bodyId = t.bodyFont ?? brand.bodyFont;
 
   return {
     primary,
@@ -168,8 +178,9 @@ export function makeTokens(doc: EmailDoc, brand: Brand): Tokens {
     surface,
     radius,
     buttonRadius,
-    headingFont: FONT_STACKS[t.headingFont],
-    bodyFont: FONT_STACKS[t.bodyFont],
+    headingFont: getFont(headingId).stack,
+    bodyFont: getFont(bodyId).stack,
+    fontIds: [headingId, bodyId],
     type,
     space: { compact: 20, normal: 36, spacious: 56, x: 40 },
     palette,

@@ -15,19 +15,26 @@ function ProjectName({ value, onRename }: { value: string; onRename: (v: string)
     setV(value);
   }
   return (
-    <input
-      aria-label="Project name"
-      value={v}
-      placeholder="Project name"
-      onChange={(e) => setV(e.target.value)}
-      onBlur={() => v.trim() !== value && onRename(v.trim())}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-        if (e.key === "Escape") { setV(value); (e.target as HTMLInputElement).blur(); }
-      }}
-      style={{ width: `${Math.min(Math.max((v || "Project name").length, 6), 32) + 1}ch` }}
-      className="h-8 rounded-lg bg-transparent px-2 text-[13px] text-zinc-500 placeholder:text-zinc-400 transition hover:bg-zinc-100/80 focus:bg-white focus:text-zinc-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-    />
+    // The input sits in one grid cell with an invisible copy of its text, so the box is exactly
+    // as wide as the text (up to 320px) instead of being estimated from a character count.
+    <span className="relative inline-grid min-w-[60px] max-w-[320px] text-[13px]">
+      <span aria-hidden="true" className="invisible col-start-1 row-start-1 overflow-hidden whitespace-pre px-2">
+        {v || "Project name"}
+      </span>
+      <input
+        aria-label="Project name"
+        size={1} // no built-in width: the invisible copy beside it sets the width
+        value={v}
+        placeholder="Project name"
+        onChange={(e) => setV(e.target.value)}
+        onBlur={() => v.trim() !== value && onRename(v.trim())}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+          if (e.key === "Escape") { setV(value); (e.target as HTMLInputElement).blur(); }
+        }}
+        className="col-start-1 row-start-1 h-8 w-full min-w-0 truncate rounded-lg bg-transparent px-2 text-[13px] text-zinc-500 placeholder:text-zinc-400 transition hover:bg-zinc-100/80 focus:bg-white focus:text-zinc-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+      />
+    </span>
   );
 }
 

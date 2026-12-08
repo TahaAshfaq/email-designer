@@ -2,8 +2,9 @@
 
 import { STYLES } from "@/lib/email/styles";
 import {
-  AlignCenter, AlignLeft, ArrowUp, Plus, Trash2,
+  AlignCenter, AlignLeft, ArrowUp, Check, ChevronDown, Plus, Trash2,
 } from "lucide-react";
+import { useState } from "react";
 import { Brand, EmailDoc, Link, SECTION_VARIANTS, Section, SectionBackground, Theme } from "@/lib/email/schema";
 import { makeTokens } from "@/lib/email/tokens";
 import { FontPicker } from "../FontPicker";
@@ -272,28 +273,36 @@ export function SectionInspector({ section, doc, brand, dark, onPatch }: {
 
 // ---------- theme / email settings ----------
 
-/** Mini thumbnails of each style, drawn in the brand's primary colour. */
+/**
+ * A tiny email for each style: the page colour around a mini card, drawn in the brand's
+ * primary colour. Every thumbnail uses the same frame so the styles compare at a glance.
+ */
 function PresetSwatch({ k, primary }: { k: Theme["preset"]; primary: string }) {
   const p = primary;
-  const box = "h-full w-full overflow-hidden rounded-md p-2 flex flex-col gap-1";
-  const line = (w: string, c: string, h = "h-1", r = "rounded-sm") => <div className={cx(h, r)} style={{ width: w, background: c }} />;
+  const soft = `color-mix(in srgb, ${p} 14%, white)`;
+  const bar = (w: string, h: number, c: string, r = 2) => <div style={{ width: w, height: h, background: c, borderRadius: r }} />;
+  const ink = "#27272A", line = "#E4E4E7";
+  const frame = (bg: string, card: React.ReactNode) => (
+    <div className="flex h-full w-full items-end justify-center overflow-hidden rounded-lg px-3 pt-2.5" style={{ background: bg }}>{card}</div>
+  );
+  const card = "flex h-full w-full flex-col gap-[5px] p-2.5";
   switch (k) {
     case "bold":
-      return <div className={cx(box, "items-center")} style={{ background: p }}>{line("80%", "rgba(255,255,255,.95)", "h-2.5")}{line("55%", "rgba(255,255,255,.95)", "h-2.5")}<div className="mt-auto h-2.5 w-9 rounded-full bg-white" /></div>;
+      return frame("#F4F4F5", <div className={cx(card, "items-center rounded-t-md")} style={{ background: p }}>{bar("78%", 5, "rgba(255,255,255,.95)")}{bar("54%", 5, "rgba(255,255,255,.95)")}<div className="mt-auto">{bar("26px", 7, "#fff", 9)}</div></div>);
     case "editorial":
-      return <div className={box} style={{ background: "#F5EFE5" }}><div className="font-serif text-[14px] leading-none text-zinc-800">Aa</div><div className="h-px w-full bg-zinc-300" />{line("90%", "#D4D4D8")}{line("70%", "#D4D4D8")}<div className="h-px w-full bg-zinc-300" /></div>;
+      return frame("#EFE6D8", <div className={card} style={{ background: "#FFFDF8" }}><div className="font-serif text-[11px] leading-none text-zinc-800">Aa</div><div className="h-px w-full bg-zinc-200" />{bar("86%", 2, "#D4D4D8")}{bar("64%", 2, "#D4D4D8")}</div>);
     case "playful":
-      return <div className={cx(box, "items-center")} style={{ background: `color-mix(in srgb, ${p} 14%, white)` }}><div className="h-2 w-10 rounded-full" style={{ background: p }} /><div className="flex gap-1">{[0, 1, 2].map((i) => <div key={i} className="h-3 w-3 rounded-full bg-white" />)}</div><div className="mt-auto h-2.5 w-9 rounded-full" style={{ background: p }} /></div>;
+      return frame(soft, <div className={cx(card, "items-center rounded-t-[10px] bg-white")}><div className="flex gap-1">{[0, 1, 2].map((i) => <div key={i} className="h-2.5 w-2.5 rounded-full" style={{ background: soft }} />)}</div>{bar("60%", 3, line, 3)}<div className="mt-auto">{bar("26px", 7, p, 9)}</div></div>);
     case "classic":
-      return <div className="flex h-full w-full flex-col overflow-hidden rounded-md bg-zinc-100 ring-1 ring-inset ring-zinc-300"><div className="h-3" style={{ background: p }} /><div className="flex flex-1 flex-col gap-1 bg-white p-1.5"><div className="flex items-center gap-1"><div className="h-2 w-0.5" style={{ background: p }} />{line("60%", "#3F3F46", "h-1.5")}</div>{line("85%", "#E4E4E7")}<div className="mt-auto h-2.5 w-9" style={{ background: p }} /></div></div>;
+      return frame("#E4E7EB", <div className="flex h-full w-full flex-col border border-b-0 border-zinc-300 bg-white"><div className="h-2" style={{ background: p }} /><div className={cx(card, "pt-1.5")}><div className="flex items-center gap-1"><div className="h-2 w-[2px]" style={{ background: p }} />{bar("55%", 4, ink, 0)}</div>{bar("80%", 2, line, 0)}<div className="mt-auto">{bar("24px", 6, p, 0)}</div></div></div>);
     case "elegant":
-      return <div className={cx(box, "items-center bg-zinc-900")}><div className="text-[7px] font-light tracking-[0.3em] text-zinc-100">AURELIA</div>{line("60%", "rgba(255,255,255,.25)")}<div className="mt-auto h-2.5 w-10 border border-zinc-300" /></div>;
+      return frame("#18181B", <div className={cx(card, "items-center")} style={{ background: "#FBF8F3" }}><div className="text-[6px] font-medium tracking-[0.32em] text-zinc-700">AURELIA</div>{bar("44%", 1, "#A1A1AA", 0)}<div className="mt-auto h-[7px] w-7 border border-zinc-700" /></div>);
     case "tech":
-      return <div className="flex h-full w-full flex-col overflow-hidden rounded-md border-2 border-zinc-900 bg-white"><div className="flex flex-1 flex-col gap-1 bg-zinc-900 p-1.5"><div className="w-fit border border-zinc-400 px-0.5 font-mono text-[6px] leading-tight text-zinc-200">NEW</div>{line("80%", "#fff", "h-1.5")}</div><div className="flex gap-1 p-1.5">{[0, 1, 2].map((i) => <div key={i} className="h-2.5 flex-1 border border-zinc-800" />)}</div></div>;
+      return frame("#ECEEF1", <div className="flex h-full w-full flex-col border-[1.5px] border-b-0 border-zinc-900 bg-white"><div className="flex flex-col gap-[4px] bg-zinc-900 p-2"><div className="w-fit border border-zinc-500 px-[2px] font-mono text-[5px] leading-[7px] text-zinc-200">NEW</div>{bar("70%", 4, "#fff", 0)}</div><div className="flex gap-1 p-2">{[0, 1, 2].map((i) => <div key={i} className="h-2 flex-1 border border-zinc-800" />)}</div></div>);
     case "personal":
-      return <div className={cx(box, "bg-white ring-1 ring-inset ring-zinc-200")}><div className="text-[8px] leading-none text-zinc-500">Hi Sam,</div>{line("95%", "#D4D4D8")}{line("88%", "#D4D4D8")}{line("60%", "#D4D4D8")}<div className="mt-auto text-[7px] italic text-zinc-500">— Maya</div></div>;
+      return <div className="flex h-full w-full flex-col gap-[5px] rounded-lg bg-white p-3 ring-1 ring-inset ring-zinc-100"><div className="text-[7px] leading-none text-zinc-500">Hi Sam,</div>{bar("92%", 2, "#D4D4D8")}{bar("84%", 2, "#D4D4D8")}{bar("50%", 2, "#D4D4D8")}<div className="mt-auto text-[6.5px] italic leading-none text-zinc-400">— Maya</div></div>;
     default:
-      return <div className={cx(box, "bg-white ring-1 ring-inset ring-zinc-200")}>{line("60%", "#27272A", "h-2")}{line("85%", "#E4E4E7")}{line("70%", "#E4E4E7")}<div className="mt-auto h-2.5 w-8 rounded" style={{ background: p }} /></div>;
+      return frame("#F4F4F5", <div className={cx(card, "rounded-t-md bg-white")}>{bar("52%", 5, ink)}{bar("78%", 2, line)}{bar("62%", 2, line)}<div className="mt-auto">{bar("24px", 7, p, 3)}</div></div>);
   }
 }
 
@@ -315,6 +324,8 @@ function ColorRow({ label, value, fallback, onChange }: { label: string; value: 
 
 export function ThemeInspector({ doc, brand, dark, onTheme, onStyle, onBranding }: { doc: EmailDoc; brand: Brand; dark: boolean; onTheme: (p: Partial<Theme>) => void; onStyle: (k: Theme["preset"]) => void; onBranding: () => void }) {
   const t = doc.theme;
+  // Four styles show by default; the rest open with "View more". Open already if a hidden one is in use.
+  const [showAllStyles, setShowAllStyles] = useState(() => STYLES.findIndex((s) => s.key === t.preset) >= 4);
   return (
     <div className="flex h-full flex-col">
       <div className="border-b border-zinc-200/80 px-4 py-3">
@@ -326,17 +337,25 @@ export function ThemeInspector({ doc, brand, dark, onTheme, onStyle, onBranding 
         <div>
           <div className="mb-2 flex items-baseline justify-between"><span className="text-[12px] font-medium text-zinc-600">Style</span><span className="text-[11px] text-zinc-400">Redesigns the whole email</span></div>
           <div className="grid grid-cols-2 gap-2">
-            {STYLES.map((p) => (
-              <button key={p.key} onClick={() => onStyle(p.key)} aria-pressed={t.preset === p.key}
-                className={cx("rounded-xl border p-1.5 text-left transition", t.preset === p.key ? "border-brand-500 ring-2 ring-brand-500/25" : "border-zinc-200 hover:border-zinc-300")}>
-                <div className="h-14" aria-hidden><PresetSwatch k={p.key} primary={dark ? brand.dark.primaryColor : (t.primaryColor ?? brand.primaryColor)} /></div>
-                <div className="px-1 pb-0.5 pt-1.5">
-                  <div className="text-[12.5px] font-semibold text-zinc-800">{p.name}</div>
-                  <div className="text-[11px] text-zinc-400">{p.desc}</div>
-                </div>
-              </button>
-            ))}
+            {(showAllStyles ? STYLES : STYLES.slice(0, 4)).map((p) => {
+              const on = t.preset === p.key;
+              return (
+                <button key={p.key} onClick={() => onStyle(p.key)} aria-pressed={on} title={p.desc}
+                  className={cx("group rounded-xl p-1 text-left transition", on ? "bg-brand-50/60 ring-2 ring-brand-500" : "ring-1 ring-zinc-200 hover:ring-zinc-300")}>
+                  <div className="h-[58px] transition group-hover:brightness-[.98]" aria-hidden><PresetSwatch k={p.key} primary={dark ? brand.dark.primaryColor : (t.primaryColor ?? brand.primaryColor)} /></div>
+                  <div className="flex items-center justify-between px-1.5 pb-0.5 pt-1.5">
+                    <span className={cx("text-[12.5px] font-medium", on ? "text-brand-700" : "text-zinc-700")}>{p.name}</span>
+                    {on && <Check className="h-3.5 w-3.5 text-brand-600" strokeWidth={2.5} />}
+                  </div>
+                </button>
+              );
+            })}
           </div>
+          <button type="button" onClick={() => setShowAllStyles((v) => !v)} aria-expanded={showAllStyles}
+            className="mt-2 flex w-full items-center justify-center gap-1 rounded-lg py-1.5 text-[12px] font-medium text-zinc-500 transition hover:bg-zinc-50 hover:text-zinc-800">
+            {showAllStyles ? "Show fewer styles" : `View more styles (${STYLES.length - 4})`}
+            <ChevronDown className={cx("h-3.5 w-3.5 transition-transform", showAllStyles && "rotate-180")} />
+          </button>
         </div>
 
         <div className="space-y-3">

@@ -124,7 +124,7 @@ function LogoField({ value, onChange }: { value: string | null; onChange: (v: st
         </div>
         <input ref={file} type="file" accept="image/png,image/jpeg,image/gif,image/webp" className="hidden" onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }} />
       </div>
-      <input className={cx(inputCls, "mt-2 font-mono text-[12px]")} value={value ?? ""} onChange={(e) => onChange(e.target.value || null)} placeholder="https://…/logo.png" aria-label="Logo URL" />
+      <input className={cx(inputCls, "mt-2")} style={{ fontFamily: "var(--font-poppins), var(--font-inter), sans-serif" }} value={value ?? ""} onChange={(e) => onChange(e.target.value || null)} placeholder="https://…/logo.png" aria-label="Logo URL" />
       {err && <p className="mt-1.5 text-[12px] text-red-600">{err}</p>}
     </div>
   );
@@ -157,7 +157,7 @@ export function BrandDialog({ brand, onSave, onClose }: { brand: Brand; onSave: 
           <IconButton label="Close" onClick={onClose}><X size={16} /></IconButton>
         </div>
 
-        <div className="scrollbar-thin flex-1 space-y-6 overflow-y-auto px-5 py-5">
+        <div className="scrollbar-thin flex-1 overflow-y-auto px-5 py-1 [&>*]:py-5 [&>*+*]:border-t [&>*+*]:border-dotted [&>*+*]:border-zinc-300">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Company name"><input className={inputCls} value={b.name} onChange={(e) => set("name", e.target.value)} /></Field>
             <Field label="Website"><input className={inputCls} value={b.website ?? ""} onChange={(e) => set("website", e.target.value || null)} placeholder="https://" /></Field>
@@ -219,12 +219,14 @@ export function BrandDialog({ brand, onSave, onClose }: { brand: Brand; onSave: 
             )}
           </section>
 
-          <Field label="Tone of voice" hint="How your brand sounds. AI follows this in every email.">
-            <textarea className={inputCls} rows={3} value={b.voice} onChange={(e) => set("voice", e.target.value)} />
-          </Field>
-          <Field label="Postal address" hint="Shown in marketing email footers (required by anti-spam laws).">
-            <input className={inputCls} value={b.address ?? ""} onChange={(e) => set("address", e.target.value || null)} />
-          </Field>
+          <div className="space-y-4">
+            <Field label="Tone of voice" hint="How your brand sounds. AI follows this in every email.">
+              <textarea className={inputCls} rows={3} value={b.voice} onChange={(e) => set("voice", e.target.value)} />
+            </Field>
+            <Field label="Postal address" hint="Shown in marketing email footers (required by anti-spam laws).">
+              <input className={inputCls} value={b.address ?? ""} onChange={(e) => set("address", e.target.value || null)} />
+            </Field>
+          </div>
         </div>
         <div className="flex justify-end gap-2 border-t border-zinc-100 bg-zinc-50/60 px-5 py-3">
           <Button variant="ghost" onClick={onClose}>Cancel</Button>

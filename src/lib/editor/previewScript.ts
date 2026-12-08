@@ -193,7 +193,9 @@ export function previewInjection(labels: Record<string, string>, selectedId: str
         if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (t && t.isContentEditable)) return;
         var mod = e.metaKey || e.ctrlKey;
         var k = e.key;
-        if (k === "Delete" || k === "Backspace" || k === "Escape" || (mod && (k === "z" || k === "Z" || k === "y" || k === "Y"))) {
+        // Ctrl+C/X with text highlighted in the email copies the text, not the section.
+        var copyKey = mod && /^[cxv]$/i.test(k) && !(/^[cx]$/i.test(k) && String(window.getSelection() || ""));
+        if (k === "Delete" || k === "Backspace" || k === "Escape" || copyKey || (mod && (k === "z" || k === "Z" || k === "y" || k === "Y"))) {
           e.preventDefault();
           post({ aed: "key", key: k, mod: mod, shift: e.shiftKey });
         }

@@ -9,7 +9,7 @@ import {
   duplicateSection, sectionName, removeByPath, insertSection, moveSection, moveSectionTo, removeSection, setByPath, updateSection,
 } from "@/lib/editor/ops";
 import { injectPreview } from "@/lib/editor/previewScript";
-import { DEFAULT_BRAND, newSection, normalizeBrand, normalizeDoc } from "@/lib/email/defaults";
+import { DEFAULT_BRAND, newSection, normalizeBrand, normalizeDoc, normalizeSection, uid } from "@/lib/email/defaults";
 import { Brand, EmailDoc, Section, SectionType, Theme } from "@/lib/email/schema";
 import { Template } from "@/lib/email/templates";
 import { Toast, cx } from "../ui";
@@ -24,6 +24,8 @@ import type { AttachmentRef } from "@/lib/editor/attachments";
 
 const LS_BRAND = "aed.brand.v1";
 const LS_DOC = "aed.doc.v1";
+/** Copied section (Ctrl/⌘+C), kept in storage so it can be pasted into another email or tab. */
+const LS_CLIP = "aed.clip.v1";
 const LS_NAME = "aed.name.v1";
 
 async function api<T>(url: string, body: unknown): Promise<T> {
@@ -191,19 +193,48 @@ export function Studio() {
   }, [doc, brand, labels, renderTick, darkPreview]);
 
   // ---------- keyboard ----------
+  // Copy / cut / paste whole sections.
+  const copySection = useCallback((cut: boolean): boolean => {
+    const s = doc?.sections.find((x) => x.id === selectedId);
+    if (!doc || !s) return false;
+    const name = sectionName(doc, s.id);
+    const modKey = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
+    try { localStorage.setItem(LS_CLIP, JSON.stringify(s)); } catch { return false; }
+    if (cut) { commit((d) => removeSection(d, s.id)); setSelectedId(null); }
+    flash(cut ? `${name} cut — paste with ${modKey}+V` : `${name} copied — paste with ${modKey}+V`);
+    return true;
+     
+  }, [doc, selectedId, commit]);
+  const pasteSection = useCallback((): boolean => {
+    let raw: unknown = null;
+    try { raw = JSON.parse(localStorage.getItem(LS_CLIP) ?? "null"); } catch {}
+    const s = raw ? normalizeSection(raw, brand) : null;
+    if (!doc || !s) return false;
+    const copy = { ...s, id: uid() };
+    commit((d) => insertSection(d, copy, selectedId));
+    setSelectedId(copy.id);
+    flash("Section pasted");
+    return true;
+     
+  }, [doc, brand, selectedId, commit]);
+
   // Shared by the editor window and the preview (which forwards keys pressed while it has focus).
   const shortcut = useCallback((key: string, mod: boolean, shift: boolean): boolean => {
     const k = key.toLowerCase();
+    if (mod && (k === "c" || k === "x") && !shift) return copySection(k === "x");
+    if (mod && k === "v" && !shift) return pasteSection();
     if (mod && k === "z") { if (shift) redo(); else undo(); return true; }
     if (mod && k === "y") { redo(); return true; }
     if (key === "Escape") { setSelectedId(null); return true; }
     if ((key === "Backspace" || key === "Delete") && selectedId) { commit((d) => removeSection(d, selectedId)); setSelectedId(null); return true; }
     return false;
-  }, [undo, redo, selectedId, commit]);
+  }, [undo, redo, selectedId, commit, copySection, pasteSection]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement).tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target as HTMLElement).isContentEditable) return;
+      // Ctrl+C with text highlighted on the page copies that text, not the section.
+      if ((e.metaKey || e.ctrlKey) && /^[cx]$/i.test(e.key) && window.getSelection()?.toString()) return;
       if (shortcut(e.key, e.metaKey || e.ctrlKey, e.shiftKey)) e.preventDefault();
     };
     window.addEventListener("keydown", k);

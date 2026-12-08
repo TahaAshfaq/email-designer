@@ -40,7 +40,7 @@ export function BrandDialog({ brand, onSave, onClose }: { brand: Brand; onSave: 
       <div onMouseDown={(e) => e.stopPropagation()} className="rise flex max-h-[90vh] w-full max-w-[560px] flex-col overflow-hidden rounded-2xl bg-white shadow-[0_30px_80px_-20px_rgba(0,0,0,.4)] ring-1 ring-zinc-200">
         <div className="flex items-start justify-between border-b border-zinc-100 px-5 py-4">
           <div>
-            <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-zinc-900">Brand identity</h2>
+            <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-zinc-900">Your Brand Identity</h2>
             <p className="text-[12.5px] text-zinc-500">Set it once. Every email uses these colors, fonts and voice.</p>
           </div>
           <IconButton label="Close" onClick={onClose}><X size={16} /></IconButton>

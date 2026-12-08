@@ -37,6 +37,14 @@ body { font-family: var(--font-sans); font-feature-settings: "cv11", "ss01"; }
 .glow { animation: glow 1.6s ease-in-out infinite; }
 
 /* Copy for Gmail / Export pill: press and the "copied" tick */
+/* Light grey dashed rule between stacked sections (8px dashes, 6px gaps) */
+.dash-sep > * + * {
+  background-image: linear-gradient(90deg, #D4D4D8 0 8px, transparent 8px 14px);
+  background-size: 14px 1px;
+  background-repeat: repeat-x;
+  background-position: left top;
+}
+
 /* A gradient border drawn as a real border: the fill paints the padding box and the
    gradient the border box, so the ring is the same width all the way round the curve. */
 .pill-copy {

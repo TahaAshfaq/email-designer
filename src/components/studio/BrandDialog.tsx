@@ -157,7 +157,7 @@ export function BrandDialog({ brand, onSave, onClose }: { brand: Brand; onSave: 
           <IconButton label="Close" onClick={onClose}><X size={16} /></IconButton>
         </div>
 
-        <div className="scrollbar-thin flex-1 overflow-y-auto px-5 py-1 [&>*]:py-5 [&>*+*]:border-t [&>*+*]:border-dotted [&>*+*]:border-zinc-300">
+        <div className="scrollbar-thin flex-1 overflow-y-auto px-5 py-1 dash-sep [&>*]:py-5">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Company name"><input className={inputCls} value={b.name} onChange={(e) => set("name", e.target.value)} /></Field>
             <Field label="Website"><input className={inputCls} value={b.website ?? ""} onChange={(e) => set("website", e.target.value || null)} placeholder="https://" /></Field>

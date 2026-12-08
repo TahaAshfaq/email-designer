@@ -229,17 +229,19 @@ export function SectionInspector({ section, doc, brand, dark, onPatch }: {
             })}
           </div>
         </Field>
-        <div className="grid grid-cols-[1fr_auto] gap-2">
+        <div className={cx("grid gap-2", alignMatters(section) ? "grid-cols-[1fr_auto]" : "grid-cols-1")}>
           <Field label="Spacing">
             <Segmented size="sm" value={section.padding} onChange={(v) => onPatch({ padding: v })}
               options={[{ value: "compact", label: "S" }, { value: "normal", label: "M" }, { value: "spacious", label: "L" }]} />
           </Field>
-          <Field label="Align">
-            <div className="w-[76px]">
-              <Segmented size="sm" value={section.align} onChange={(v) => onPatch({ align: v })}
-                options={[{ value: "left", label: <AlignLeft size={13} />, title: "Left" }, { value: "center", label: <AlignCenter size={13} />, title: "Center" }]} />
-            </div>
-          </Field>
+          {alignMatters(section) && (
+            <Field label="Align">
+              <div className="w-[76px]">
+                <Segmented size="sm" value={section.align} onChange={(v) => onPatch({ align: v })}
+                  options={[{ value: "left", label: <AlignLeft size={13} />, title: "Left" }, { value: "center", label: <AlignCenter size={13} />, title: "Center" }]} />
+              </div>
+            </Field>
+          )}
         </div>
 
         {toggles.length > 0 && (
@@ -269,6 +271,20 @@ export function SectionInspector({ section, doc, brand, dark, onPatch }: {
       </div>
     </div>
   );
+}
+
+/**
+ * Whether the Align control does anything for this section. Many layouts fix the alignment
+ * themselves (a "Centered" or "Left" hero, a large quote, a centered footer…), so it's hidden there.
+ */
+function alignMatters(s: Section): boolean {
+  switch (s.type) {
+    case "hero": return s.variant === "image-top" || s.variant === "image-bottom";
+    case "quote": return s.variant !== "large";
+    case "products": return s.variant !== "list";
+    case "text": case "features": case "cta": case "stats": return true;
+    default: return false; // header, footer, image, event, divider, signature
+  }
 }
 
 // ---------- theme / email settings ----------

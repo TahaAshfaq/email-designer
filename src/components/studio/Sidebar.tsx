@@ -383,7 +383,6 @@ export function AiPanel({ turns, busy, onSend, selectedLabel, selectedType = nul
                 className="h-7 rounded-md bg-zinc-900 px-2 text-[11.5px] font-medium text-white disabled:bg-zinc-200 disabled:text-zinc-400">Add</button>
             </div>
           )}
-          <div className="flex items-end gap-1.5">
           <textarea
             value={v}
             onChange={(e) => setV(e.target.value)}
@@ -395,26 +394,29 @@ export function AiPanel({ turns, busy, onSend, selectedLabel, selectedType = nul
               if (VIDEO_LINK.test(t)) { e.preventDefault(); addLink(t); }
             }}
             rows={2}
-            placeholder={selectedLabel ? `Ask AI to change the ${selectedLabel.toLowerCase()}…` : "e.g. Make the headline more attention-grabbing"}
-            className="max-h-32 flex-1 resize-none bg-transparent px-1.5 py-1 text-[13px] placeholder:text-zinc-400 focus:outline-none"
+            placeholder={selectedLabel ? `Ask AI to change the ${selectedLabel.toLowerCase()}…` : "Describe a change, or attach images…"}
+            // Grows with the text up to a limit, then scrolls.
+            className="scrollbar-thin block max-h-32 min-h-[44px] w-full resize-none bg-transparent px-1.5 py-1 text-[13px] leading-relaxed [field-sizing:content] placeholder:text-zinc-400 focus:outline-none"
           />
-          <Popover side="top" width={210} trigger={(open) => (
-            <button type="button" onClick={open} aria-label="Attach images or video" title="Attach images or video"
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-800">
-              <Paperclip size={15} />
+          {/* Toolbar: attach on the left, send on the right. */}
+          <div className="flex items-center justify-between gap-2 pt-1">
+            <Popover side="top" align="left" width={200} trigger={(open, isOpen) => (
+              <button type="button" onClick={open} aria-label="Attach images or video" title="Attach images or video" aria-expanded={isOpen}
+                className={cx("flex h-7 items-center gap-1.5 rounded-lg px-2 text-[12px] font-medium transition", isOpen ? "bg-zinc-100 text-zinc-900" : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800")}>
+                <Paperclip size={14} /> Attach
+              </button>
+            )}>
+              {(close) => (
+                <>
+                  <MenuItem icon={<Upload size={14} />} onClick={() => { close(); fileInput.current?.click(); }}>Image or video</MenuItem>
+                  <MenuItem icon={<Link2 size={14} />} onClick={() => { close(); setLinkOpen(true); }}>Video link</MenuItem>
+                </>
+              )}
+            </Popover>
+            <button type="submit" disabled={(!v.trim() && !ready.length) || busy || uploading} aria-label="Send"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-zinc-900 text-white transition hover:bg-zinc-800 disabled:bg-zinc-200 disabled:text-zinc-400">
+              <ArrowUp size={15} />
             </button>
-          )}>
-            {(close) => (
-              <>
-                <MenuItem icon={<Upload size={14} />} onClick={() => { close(); fileInput.current?.click(); }}>Upload image or video</MenuItem>
-                <MenuItem icon={<Link2 size={14} />} onClick={() => { close(); setLinkOpen(true); }}>Add a video link</MenuItem>
-              </>
-            )}
-          </Popover>
-          <button type="submit" disabled={(!v.trim() && !ready.length) || busy || uploading} aria-label="Send"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-zinc-900 text-white transition hover:bg-zinc-800 disabled:bg-zinc-200 disabled:text-zinc-400">
-            <ArrowUp size={15} />
-          </button>
           </div>
         </div>
       </form>

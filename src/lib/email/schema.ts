@@ -235,6 +235,8 @@ export const Brand = z.object({
   dark: ColorTokens.extend({ surfaceColor: z.string() }),
   headingFont: FontId,
   bodyFont: FontId,
+  /** Optional font for buttons; null means buttons use the body font. */
+  buttonFont: nstr(),
   voice: z.string(),
   address: nstr(),
 });

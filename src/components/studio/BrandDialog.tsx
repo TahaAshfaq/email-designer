@@ -63,7 +63,7 @@ function TokenPreview({ b, mode }: { b: Brand; mode: Mode }) {
           </div>
           <div className="text-[15px] font-semibold leading-snug" style={{ color: c.inkColor, fontFamily: getFont(b.headingFont).stack }}>Your headline here</div>
           <div className="mt-1 text-[11.5px] opacity-75" style={{ color: c.inkColor, fontFamily: getFont(b.bodyFont).stack }}>A line of body text in your brand voice.</div>
-          <span className="mt-2.5 inline-block rounded-md px-2.5 py-1 text-[11px] font-semibold text-white" style={{ background: c.primaryColor }}>Get started</span>
+          <span className="mt-2.5 inline-block rounded-md px-2.5 py-1 text-[11px] font-semibold text-white" style={{ background: c.primaryColor, fontFamily: getFont(b.buttonFont ?? b.bodyFont).stack }}>Get started</span>
         </div>
         <div className="px-4 py-2 text-[10.5px]" style={{ background: `color-mix(in srgb, ${c.secondaryColor} ${mode === "dark" ? 18 : 12}%, ${c.surfaceColor})`, color: c.inkColor }}>
           Tinted section
@@ -195,9 +195,9 @@ export function BrandDialog({ brand, onSave, onClose }: { brand: Brand; onSave: 
           <section className="grid gap-4 sm:grid-cols-2">
             <Field label="Heading font"><FontPicker label="Heading font" value={b.headingFont} onChange={(v) => v && set("headingFont", v)} /></Field>
             <Field label="Body font"><FontPicker label="Body font" value={b.bodyFont} onChange={(v) => v && set("bodyFont", v)} /></Field>
-            <p className="-mt-2 text-[11.5px] leading-relaxed text-zinc-500 sm:col-span-2">
-              Apple Mail, iOS and Outlook for Mac show these fonts. Gmail shows a close system font instead, or pick an email-safe font to look the same everywhere.
-            </p>
+            <Field label="Button font" hint="Optional. Leave as is to use the body font.">
+              <FontPicker label="Button font" value={b.buttonFont} brandFont={b.bodyFont} nullLabel="Same as body" onChange={(v) => set("buttonFont", v)} />
+            </Field>
           </section>
 
           <Field label="Tone of voice" hint="How your brand sounds. AI follows this in every email.">

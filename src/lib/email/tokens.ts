@@ -63,6 +63,8 @@ export interface Tokens {
   buttonRadius: string;
   headingFont: string;
   bodyFont: string;
+  /** Buttons: the brand button font, or the body font when none is set. */
+  buttonFont: string;
   /** Font ids used, for loading web fonts. */
   fontIds: string[];
   type: {
@@ -169,6 +171,7 @@ export function makeTokens(doc: EmailDoc, brand: Brand, opts: TokenOptions = {})
 
   const headingId = t.headingFont ?? brand.headingFont;
   const bodyId = t.bodyFont ?? brand.bodyFont;
+  const buttonId = brand.buttonFont ?? bodyId;
 
   return {
     primary,
@@ -180,7 +183,8 @@ export function makeTokens(doc: EmailDoc, brand: Brand, opts: TokenOptions = {})
     buttonRadius,
     headingFont: getFont(headingId).stack,
     bodyFont: getFont(bodyId).stack,
-    fontIds: [headingId, bodyId],
+    buttonFont: getFont(buttonId).stack,
+    fontIds: [headingId, bodyId, buttonId],
     type,
     space: { compact: 20, normal: 36, spacious: 56, x: 40 },
     palette,

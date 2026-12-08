@@ -9,7 +9,7 @@ import { cx } from "./ui";
 function usePreviewFonts() {
   useEffect(() => {
     if (document.getElementById("font-picker-previews")) return;
-    const chars = [...new Set(FONTS.map((f) => f.name).join("") + "Brand font()")].join("");
+    const chars = [...new Set(FONTS.map((f) => f.name).join("") + "Brand fontSame as body()")].join("");
     const href = googleFontsUrl(FONTS.map((f) => f.id), { text: chars });
     if (!href) return;
     const link = document.createElement("link");
@@ -25,12 +25,14 @@ function usePreviewFonts() {
  * offered first, for per-email overrides that fall back to the brand.
  */
 export function FontPicker({
-  value, onChange, brandFont, label,
+  value, onChange, brandFont, label, nullLabel = "Brand font",
 }: {
   value: string | null;
   onChange: (id: string | null) => void;
   brandFont?: string;
   label: string;
+  /** Wording for the "use the fallback font" option (value null). */
+  nullLabel?: string;
 }) {
   usePreviewFonts();
   const [open, setOpen] = useState(false);
@@ -77,7 +79,7 @@ export function FontPicker({
         className="flex h-[34px] w-full items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-white px-2.5 text-left shadow-[0_1px_2px_rgba(0,0,0,.03)] transition hover:border-zinc-300"
       >
         <span className="truncate text-[14px] text-zinc-900" style={{ fontFamily: shown.stack }}>
-          {value === null && brandFont ? `Brand font (${shown.name})` : shown.name}
+          {value === null && brandFont ? `${nullLabel} (${shown.name})` : shown.name}
         </span>
         <ChevronDown size={14} className={cx("shrink-0 text-zinc-400 transition-transform", open && "rotate-180")} />
       </button>
@@ -96,7 +98,7 @@ export function FontPicker({
           <div role="listbox" aria-label={label} className="scrollbar-thin max-h-[300px] overflow-y-auto p-1">
             {brandFont && !q && (
               <Option selected={value === null} onClick={() => pick(null)} stack={getFont(brandFont).stack}>
-                Brand font ({getFont(brandFont).name})
+                {nullLabel} ({getFont(brandFont).name})
               </Option>
             )}
             {groups.map((g) => (

@@ -154,7 +154,7 @@ function linkLabel(ctx: Ctx, path: string, link: Link, required = false): string
 
 function button(ctx: Ctx, p: Palette, path: string, link: Link, align: string, opts: { size?: "md" | "sm"; pt?: number; required?: boolean } = {}) {
   const sm = opts.size === "sm";
-  return `<mj-button href="${attr(safeUrl(link.url))}" align="${align}" background-color="${p.buttonBg}" color="${p.buttonText}" border-radius="${ctx.t.buttonRadius}" font-family="${attr(ctx.t.bodyFont)}" font-size="${sm ? 14 : 15}px" font-weight="600" inner-padding="${sm ? "10px 18px" : "14px 26px"}" padding="${opts.pt ?? 8}px 0 0 0">${linkLabel(ctx, path, link, opts.required)}</mj-button>`;
+  return `<mj-button href="${attr(safeUrl(link.url))}" align="${align}" background-color="${p.buttonBg}" color="${p.buttonText}" border-radius="${ctx.t.buttonRadius}" font-family="${attr(ctx.t.buttonFont)}" font-size="${sm ? 14 : 15}px" font-weight="600" inner-padding="${sm ? "10px 18px" : "14px 26px"}" padding="${opts.pt ?? 8}px 0 0 0">${linkLabel(ctx, path, link, opts.required)}</mj-button>`;
 }
 
 function textLink(ctx: Ctx, p: Palette, path: string, link: Link, align: string, pt = 14) {

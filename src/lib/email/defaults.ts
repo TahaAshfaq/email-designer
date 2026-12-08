@@ -45,6 +45,7 @@ export const DEFAULT_BRAND: Brand = {
   },
   headingFont: "inter",
   bodyFont: "inter",
+  buttonFont: null,
   voice: "Confident, warm and concise. Plain words, no hype, short sentences.",
   address: "100 Market Street, San Francisco, CA",
 };
@@ -223,6 +224,7 @@ export function normalizeBrand(raw: unknown): Brand {
     },
     headingFont: fontId(r.headingFont, D.headingFont),
     bodyFont: fontId(r.bodyFont, D.bodyFont),
+    buttonFont: typeof r.buttonFont === "string" && r.buttonFont ? fontId(r.buttonFont, D.bodyFont) : null,
     voice: str(r.voice, D.voice),
     address: nstr(r.address),
   };

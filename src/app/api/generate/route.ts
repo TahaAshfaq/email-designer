@@ -34,8 +34,7 @@ const Body = z.discriminatedUnion("mode", [
 const JSON_REPLY_INSTRUCTION = `
 
 Reply with ONLY the EmailDoc as one JSON object in a \`\`\`json code block, no other text. Shape:
-{"subject": string, "preheader": string,
- "theme": {"preset", "layout", "corners", "buttonShape", "headingFont": null, "bodyFont": null, "primaryColor": null, "accentColor": null, "canvasColor": null},
+{"theme": {"preset", "layout", "corners", "buttonShape", "headingFont": null, "bodyFont": null, "primaryColor": null, "accentColor": null, "canvasColor": null},
  "sections": [{"id", "type", "variant", "background", "padding", "align", ...that type's fields}]}
 Use null for an empty optional field. Links are {"label", "url"}.`;
 

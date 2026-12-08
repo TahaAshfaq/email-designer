@@ -196,8 +196,6 @@ export const Theme = z.object({
 });
 
 export const EmailDoc = z.object({
-  subject: z.string(),
-  preheader: z.string(),
   theme: Theme,
   sections: z.array(Section),
 });

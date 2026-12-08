@@ -182,7 +182,7 @@ export function normalizeDoc(raw: unknown, brand: Brand): EmailDoc {
       seen.add(s.id);
       return s;
     });
-  return { subject: str(r.subject, "Untitled email"), preheader: str(r.preheader), theme, sections };
+  return { theme, sections };
 }
 
 /** True when the schema allows `null` for this field of this section type. */

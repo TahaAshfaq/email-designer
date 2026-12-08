@@ -6,7 +6,7 @@ import {
 import { Brand, EmailDoc, Link, SECTION_VARIANTS, Section, SectionBackground, Theme } from "@/lib/email/schema";
 import { makeTokens } from "@/lib/email/tokens";
 import { FontPicker } from "../FontPicker";
-import { Button, CommitInput, Field, IconButton, Segmented, cx } from "../ui";
+import { Button, Field, IconButton, Segmented, cx } from "../ui";
 
 // ---------- field config ----------
 
@@ -303,7 +303,7 @@ function ColorRow({ label, value, fallback, onChange }: { label: string; value: 
   );
 }
 
-export function ThemeInspector({ doc, brand, onTheme, onMeta }: { doc: EmailDoc; brand: Brand; onTheme: (p: Partial<Theme>) => void; onMeta: (p: { subject?: string; preheader?: string }) => void }) {
+export function ThemeInspector({ doc, brand, onTheme }: { doc: EmailDoc; brand: Brand; onTheme: (p: Partial<Theme>) => void }) {
   const t = doc.theme;
   return (
     <div className="flex h-full flex-col">
@@ -312,14 +312,6 @@ export function ThemeInspector({ doc, brand, onTheme, onMeta }: { doc: EmailDoc;
         <div className="text-[11.5px] text-zinc-400">Click any section in the preview to edit it</div>
       </div>
       <div className="scrollbar-thin flex-1 space-y-6 overflow-y-auto px-4 py-4">
-        <div className="space-y-3">
-          <Field label="Subject line" right={<span className={cx("text-[11px] tabular-nums", doc.subject.length > 60 ? "text-amber-600" : "text-zinc-400")}>{doc.subject.length}</span>}>
-            <CommitInput value={doc.subject} onCommit={(subject) => onMeta({ subject })} />
-          </Field>
-          <Field label="Preview text" hint="Shown after the subject in the inbox.">
-            <CommitInput value={doc.preheader} onCommit={(preheader) => onMeta({ preheader })} multiline rows={2} />
-          </Field>
-        </div>
 
         <div>
           <div className="mb-2 text-[12px] font-medium text-zinc-600">Style</div>

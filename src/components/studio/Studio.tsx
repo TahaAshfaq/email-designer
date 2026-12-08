@@ -38,6 +38,12 @@ const PANEL_TOP = 72;
 /** Room the canvas leaves around the email for the floating nav bar and sidebars. */
 const CANVAS_INSET = { top: PANEL_TOP + 12, left: 12 + 264 + 24, right: 12 + 300 + 24, bottom: 48 };
 
+/** A short project name from the brief: its first few words. */
+function nameFromPrompt(prompt: string): string {
+  const words = prompt.replace(/\s+/g, " ").trim().split(" ").slice(0, 6).join(" ");
+  return words.length < prompt.trim().length ? `${words.replace(/[.,;:!?]+$/, "")}…` : words;
+}
+
 const STEPS = ["Reading your brief", "Choosing a structure", "Writing the copy", "Applying your brand", "Polishing the details"];
 
 function GeneratingState({ inset }: { inset: { top: number; left: number; right: number; bottom: number } }) {
@@ -86,7 +92,7 @@ function countChanged(a: EmailDoc, b: EmailDoc): number {
   const byId = new Map(a.sections.map((s) => [s.id, JSON.stringify(s)]));
   let n = Math.abs(a.sections.length - b.sections.length);
   for (const s of b.sections) if (byId.get(s.id) !== JSON.stringify(s)) n++;
-  if (JSON.stringify(a.theme) !== JSON.stringify(b.theme) || a.subject !== b.subject) n++;
+  if (JSON.stringify(a.theme) !== JSON.stringify(b.theme)) n++;
   return n;
 }
 
@@ -198,9 +204,9 @@ export function Studio() {
     try {
       const r = await api<{ doc: EmailDoc }>("/api/generate", { mode: "generate", brand, input });
       replaceDoc(r.doc);
-      setProjectName(r.doc.subject);
+      setProjectName(nameFromPrompt(input.prompt));
       setSelectedId(null);
-      setTurns([{ role: "user", text: input.prompt }, { role: "ai", text: `Designed “${r.doc.subject}” with ${r.doc.sections.length} sections. Click anything to edit it, or tell me what to change.` }]);
+      setTurns([{ role: "user", text: input.prompt }, { role: "ai", text: `Designed your email with ${r.doc.sections.length} sections. Click anything to edit it, or tell me what to change.` }]);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -251,7 +257,7 @@ export function Studio() {
     const r = await exportHtml();
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([r.html], { type: "text/html" }));
-    a.download = `${(doc?.subject ?? "email").replace(/[^\w-]+/g, "-").slice(0, 60).toLowerCase()}.html`;
+    a.download = `${(projectName || "email").replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60).toLowerCase() || "email"}.html`;
     a.click();
     URL.revokeObjectURL(a.href);
   };
@@ -385,7 +391,6 @@ export function Studio() {
                 doc={doc}
                 brand={brand}
                 onTheme={(p: Partial<Theme>) => commit((d) => ({ ...d, theme: { ...d.theme, ...p } }))}
-                onMeta={(p) => commit((d) => ({ ...d, ...p }))}
               />
             ) : null}
           </aside>

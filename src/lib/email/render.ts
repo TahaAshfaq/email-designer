@@ -565,8 +565,6 @@ export function renderMjml(doc: EmailDoc, brand: Brand, opts: RenderOptions = {}
 
   return `<mjml lang="en">
 <mj-head>
-<mj-title>${esc(doc.subject)}</mj-title>
-<mj-preview>${esc(doc.preheader)}</mj-preview>
 ${fontTags}
 <mj-attributes>
 <mj-all font-family="${attr(t.bodyFont)}" />

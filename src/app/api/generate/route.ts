@@ -28,6 +28,15 @@ const Body = z.discriminatedUnion("mode", [
     doc: z.unknown(),
     instruction: z.string().min(2).max(2000),
     selectedId: z.string().nullable(),
+    /** Images or video posters the user attached (public https URLs from our uploads). */
+    attachments: z.array(z.object({
+      kind: z.enum(["image", "video"]),
+      name: z.string().max(300),
+      url: z.string().url().startsWith("https://"),
+      link: z.string().url().nullable(),
+      width: z.number().nullable(),
+      height: z.number().nullable(),
+    })).max(6).default([]),
   }),
 ]);
 
@@ -60,7 +69,9 @@ export async function POST(req: Request) {
   const content =
     body.mode === "generate"
       ? userMessage(body.input, brand)
-      : editMessage(body.instruction, normalizeDoc(body.doc, brand), brand, body.selectedId);
+      : editMessage(body.instruction, normalizeDoc(body.doc, brand), brand, body.selectedId, body.attachments);
+  // Claude sees attached images (and video posters) so it can place them well and write alt text.
+  const images = body.mode === "edit" ? body.attachments.map((a) => ({ type: "image" as const, source: { type: "url" as const, url: a.url } })) : [];
 
   const client = new Anthropic();
   const base = {
@@ -79,7 +90,7 @@ export async function POST(req: Request) {
     const res = await client.beta.messages.create({
       ...base,
       output_config: { effort: EFFORT },
-      messages: [{ role: "user", content: content + JSON_REPLY_INSTRUCTION }],
+      messages: [{ role: "user", content: [...images, { type: "text" as const, text: content + JSON_REPLY_INSTRUCTION }] }],
     });
     const stop = res.stop_reason;
     let raw: unknown = null;

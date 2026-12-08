@@ -102,13 +102,45 @@ export function userMessage(input: GenerateInput, brand: Brand): string {
 }
 
 /** Message for a conversational edit of an existing email. */
-export function editMessage(instruction: string, doc: EmailDoc, brand: Brand, selectedId: string | null): string {
+export interface EditAttachment {
+  kind: "image" | "video";
+  name: string;
+  url: string;
+  link: string | null;
+  width: number | null;
+  height: number | null;
+}
+
+function attachmentsBlock(atts: EditAttachment[]): string {
+  if (!atts.length) return "";
+  const list = atts
+    .map((a, i) =>
+      a.kind === "video"
+        ? `${i + 1}. VIDEO "${a.name}": poster image (a frame with a play button) ${a.url} ; the video plays at ${a.link}`
+        : `${i + 1}. IMAGE "${a.name}"${a.width && a.height ? ` (${a.width}x${a.height})` : ""}: ${a.url}`,
+    )
+    .join("\n");
+  return `<attachments>
+The user attached these (shown to you above, in order):
+${list}
+</attachments>
+How to use attachments:
+- Use each URL exactly as given. Never invent image URLs.
+- Put images where the instruction (or the selected section) calls for them: hero imageUrl (switch a "centered"/"left" hero to "image-top", "image-bottom" or "split" so the image shows), image section url, products items imageUrl, quote/signature avatarUrl for a headshot.
+- If the selected section has no image field (text, features, cta, stats…), add an "image" section right after it (variant "rounded", or "full" for wide photos) unless the instruction says otherwise.
+- Email apps can't play video. For a VIDEO, add or update an "image" section with url = the poster URL, link = the video URL, and a short caption like "▶ Watch: <title>". If it goes in a hero, use the poster as imageUrl and point the hero button or secondaryLink to the video ("Watch the video").
+- Write specific alt text from what you see in the image. Let the image content inform copy (product names, colours, the mood) when the instruction asks for it.
+- Several images for products → one products item each.`;
+}
+
+export function editMessage(instruction: string, doc: EmailDoc, brand: Brand, selectedId: string | null, attachments: EditAttachment[] = []): string {
   return [
     `<brand>Name: ${brand.name}. Voice: ${brand.voice}. Website: ${brand.website ?? "none"}</brand>`,
     `<current_email>`,
     JSON.stringify(doc),
     `</current_email>`,
     selectedId ? `The user has the section with id "${selectedId}" selected. Unless the instruction clearly concerns the whole email, change only that section.` : "",
+    attachmentsBlock(attachments),
     `<instruction>${instruction}</instruction>`,
     ``,
     `Return the full updated EmailDoc. Change only what the instruction requires; keep every other section, its id and its copy exactly as it is.`,

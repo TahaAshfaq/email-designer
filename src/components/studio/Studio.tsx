@@ -20,6 +20,7 @@ import { Canvas, Device } from "./Canvas";
 import { Composer, ComposerInput } from "./Composer";
 import { SectionInspector, ThemeInspector } from "./Inspector";
 import { AiPanel, ChatTurn, Outline } from "./Sidebar";
+import type { AttachmentRef } from "@/lib/editor/attachments";
 
 const LS_BRAND = "aed.brand.v1";
 const LS_DOC = "aed.doc.v1";
@@ -225,26 +226,30 @@ export function Studio() {
     }
   };
 
-  const aiEdit = (instruction: string) => {
+  const aiEdit = (instruction: string, attachments: AttachmentRef[] = []) => {
     if (!doc) return;
     const scope = selectedId ? doc.sections.find((s) => s.id === selectedId) : null;
     confirmRun({
       action: scope ? `Change the ${SECTION_LABELS[scope.type].toLowerCase()} section with AI` : "Change the email with AI",
-      detail: instruction,
+      detail: attachments.length ? `${instruction} (with ${attachments.length} attachment${attachments.length === 1 ? "" : "s"})` : instruction,
       model: aiInfo?.label ?? null,
       estimate: aiInfo?.estimate.edit ?? "varies by model",
-      run: () => runAiEdit(instruction),
+      run: () => runAiEdit(instruction, attachments),
     });
   };
 
-  const runAiEdit = async (instruction: string) => {
+  const runAiEdit = async (instruction: string, attachments: AttachmentRef[] = []) => {
     if (!doc) return;
     setBusy("edit");
     setLeftTab("ai");
     const scope = selectedId ? doc.sections.find((s) => s.id === selectedId) : null;
-    setTurns((t) => [...t, { role: "user", text: scope ? `${instruction} (${SECTION_LABELS[scope.type]})` : instruction }]);
+    setTurns((t) => [...t, {
+      role: "user",
+      text: scope ? `${instruction} (${SECTION_LABELS[scope.type]})` : instruction,
+      media: attachments.map((a) => ({ url: a.url, video: a.kind === "video" })),
+    }]);
     try {
-      const r = await api<{ doc: EmailDoc }>("/api/generate", { mode: "edit", brand, doc, instruction, selectedId });
+      const r = await api<{ doc: EmailDoc }>("/api/generate", { mode: "edit", brand, doc, instruction, selectedId, attachments });
       const n = countChanged(doc, r.doc);
       commit(r.doc);
       if (selectedId && !r.doc.sections.some((s) => s.id === selectedId)) setSelectedId(null);
@@ -365,7 +370,7 @@ export function Studio() {
                 />
               )}
               {doc && leftTab === "ai" && (
-                <AiPanel turns={turns} busy={busy === "edit"} onSend={aiEdit} selectedLabel={selected ? SECTION_LABELS[selected.type] : null} selectedType={selected?.type ?? null} onClearSelection={() => setSelectedId(null)} />
+                <AiPanel turns={turns} busy={busy === "edit"} onSend={aiEdit} selectedLabel={selected ? SECTION_LABELS[selected.type] : null} selectedType={selected?.type ?? null} onClearSelection={() => setSelectedId(null)} brandColor={doc.theme.primaryColor ?? brand.primaryColor} />
               )}
             </div>
           </aside>

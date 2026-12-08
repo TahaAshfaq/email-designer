@@ -1,7 +1,7 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- user-supplied logo previews */
-import { ImageUp, Loader2, Moon, Sun, Trash2, X } from "lucide-react";
+import { ImageUp, Loader2, Moon, Plus, Sun, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { FontPicker } from "@/components/FontPicker";
 import { isHex } from "@/lib/email/defaults";
@@ -133,6 +133,7 @@ function LogoField({ value, onChange }: { value: string | null; onChange: (v: st
 export function BrandDialog({ brand, onSave, onClose }: { brand: Brand; onSave: (b: Brand) => void; onClose: () => void }) {
   const [b, setB] = useState<Brand>(brand);
   const [mode, setMode] = useState<Mode>("light");
+  const [showButtonFont, setShowButtonFont] = useState(brand.buttonFont !== null);
   const set = <K extends keyof Brand>(k: K, v: Brand[K]) => setB((x) => ({ ...x, [k]: v }));
   const setToken = (k: TokenKey, v: string) =>
     setB((x) => (mode === "dark" ? { ...x, dark: { ...x.dark, [k]: v } } : k === "surfaceColor" ? x : { ...x, [k]: v }));
@@ -195,9 +196,27 @@ export function BrandDialog({ brand, onSave, onClose }: { brand: Brand; onSave: 
           <section className="grid gap-4 sm:grid-cols-2">
             <Field label="Heading font"><FontPicker label="Heading font" value={b.headingFont} onChange={(v) => v && set("headingFont", v)} /></Field>
             <Field label="Body font"><FontPicker label="Body font" value={b.bodyFont} onChange={(v) => v && set("bodyFont", v)} /></Field>
-            <Field label="Button font" hint="Optional. Leave as is to use the body font.">
-              <FontPicker label="Button font" value={b.buttonFont} brandFont={b.bodyFont} nullLabel="Same as body" onChange={(v) => set("buttonFont", v)} />
-            </Field>
+            {/* Button font is optional: hidden until asked for; without it buttons use the body font. */}
+            {showButtonFont ? (
+              <Field
+                label="Button font"
+                right={
+                  <button type="button" aria-label="Remove button font" onClick={() => { set("buttonFont", null); setShowButtonFont(false); }}
+                    className="text-[11.5px] font-medium text-zinc-500 transition hover:text-red-600">
+                    Remove
+                  </button>
+                }
+              >
+                <FontPicker label="Button font" value={b.buttonFont} brandFont={b.bodyFont} nullLabel="Same as body" onChange={(v) => set("buttonFont", v)} />
+              </Field>
+            ) : (
+              <div className="sm:col-span-2">
+                <button type="button" onClick={() => setShowButtonFont(true)}
+                  className="-mt-1 inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-[12.5px] font-medium text-brand-600 transition hover:bg-brand-50 hover:text-brand-700">
+                  <Plus size={13} /> Add a button font
+                </button>
+              </div>
+            )}
           </section>
 
           <Field label="Tone of voice" hint="How your brand sounds. AI follows this in every email.">

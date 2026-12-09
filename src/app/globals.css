@@ -3,6 +3,20 @@
 @theme inline {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-poppins), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-fun: var(--font-fredoka), var(--font-poppins), ui-rounded, system-ui, sans-serif;
+  /* Emolu brand: candy (primary pink) and ocean (accent blue) */
+  --color-candy-50: #FFF4FE;
+  --color-candy-100: #FFE4FD;
+  --color-candy-300: #FF9BF8;
+  --color-candy-500: #F555EA;
+  --color-candy-600: #E33AD8;
+  --color-candy-700: #C50DBF;
+  --color-ocean-50: #F1FDFF;
+  --color-ocean-100: #E0FAFF;
+  --color-ocean-300: #A3E4FF;
+  --color-ocean-500: #42A7FF;
+  --color-ocean-700: #1272C8;
+  --color-ink: #1D1135;
   --color-brand-50: #eef2ff;
   --color-brand-100: #e0e7ff;
   --color-brand-200: #c7d2fe;
@@ -89,19 +103,53 @@ body { font-family: var(--font-sans); font-feature-settings: "cv11", "ss01"; }
 @keyframes mode-icon { from { opacity: 0; transform: rotate(-90deg) scale(.4); } to { opacity: 1; transform: none; } }
 @keyframes mode-pop { from { opacity: 0; transform: translateY(6px) scale(.96); } to { opacity: 1; transform: none; } }
 
-/* Landing page */
+/* ---------- Landing page ---------- */
 html { scroll-behavior: smooth; }
-.landing-glow {
-  background:
-    radial-gradient(40% 50% at 20% 0%, rgba(245, 85, 234, 0.16), transparent 70%),
-    radial-gradient(40% 50% at 85% 10%, rgba(85, 125, 245, 0.18), transparent 70%);
+
+/* Chunky "3D" buttons: a face on a darker base that presses down. */
+.btn3d {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+  border-radius: 18px; font-family: var(--font-fun); font-weight: 600; letter-spacing: .01em;
+  transition: transform .12s ease, box-shadow .12s ease, background-color .15s ease;
+  box-shadow: 0 6px 0 0 var(--base);
 }
-.text-gradient {
-  background: linear-gradient(90deg, #C026D3 0%, #6366F1 55%, #2563EB 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+.btn3d:hover { transform: translateY(-1px); box-shadow: 0 7px 0 0 var(--base); }
+.btn3d:active { transform: translateY(5px); box-shadow: 0 1px 0 0 var(--base); }
+.btn3d-pink { --base: #C50DBF; background: #E33AD8; color: #fff; }
+.btn3d-pink:hover { background: #EA44DF; }
+.btn3d-white { --base: #E7D6EE; background: #fff; color: #1D1135; border: 2px solid #E7D6EE; }
+.btn3d-white:hover { background: #FFF8FE; }
+
+/* Cards with a chunky bottom edge */
+.card3d { border: 2px solid #EFE3F3; border-bottom-width: 6px; border-radius: 28px; background: #fff; }
+
+/* Marker highlight + squiggle */
+.marker { background: linear-gradient(transparent 58%, #FFE4FD 58%, #FFE4FD 92%, transparent 92%); padding: 0 .08em; }
+
+.sticker { transition: transform .25s cubic-bezier(.3,1.6,.5,1); }
+.sticker:hover { transform: rotate(0deg) scale(1.06) !important; }
+
+/* Scroll reveal */
+.reveal { opacity: 0; transform: translateY(24px) scale(.98); transition: opacity .7s cubic-bezier(.2,.7,.2,1), transform .7s cubic-bezier(.2,.7,.2,1); }
+.reveal.in { opacity: 1; transform: none; }
+
+/* Marquee */
+.marquee { display: flex; width: max-content; animation: marquee var(--dur, 60s) linear infinite; }
+.marquee.rev { animation-direction: reverse; }
+.marquee-wrap:hover .marquee { animation-play-state: paused; }
+@keyframes marquee { to { transform: translateX(-50%); } }
+
+/* The paper plane mascot flies along its trail */
+.plane-fly { offset-path: var(--path); offset-rotate: auto 45deg; animation: fly 7s cubic-bezier(.45,.05,.35,1) infinite; }
+@keyframes fly { 0% { offset-distance: 0%; opacity: 0; } 8% { opacity: 1; } 85% { opacity: 1; } 100% { offset-distance: 100%; opacity: 0; } }
+.trail { stroke-dasharray: 2 10; animation: trail 1.2s linear infinite; }
+@keyframes trail { to { stroke-dashoffset: -24; } }
+.bob { animation: bob 4.5s ease-in-out infinite; }
+@keyframes bob { 0%, 100% { transform: translateY(0) rotate(var(--r, 0deg)); } 50% { transform: translateY(-8px) rotate(var(--r, 0deg)); } }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .reveal { opacity: 1; transform: none; transition: none; }
+  .marquee, .plane-fly, .trail, .bob { animation: none; }
+  .btn3d, .sticker { transition: none; }
 }
-.float-slow { animation: float-y 6s ease-in-out infinite; }
-@keyframes float-y { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
-@media (prefers-reduced-motion: reduce) { .float-slow { animation: none; } html { scroll-behavior: auto; } }

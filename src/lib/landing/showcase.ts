@@ -24,6 +24,9 @@ export const DEMO_BRANDS: Record<string, Brand> = {
 export const SHOWCASE_TEMPLATES = TEMPLATES.map((t) => t.id);
 export const SHOWCASE_STYLES = STYLES.map((s) => s.key);
 
-export function showcaseUrl(t: string, s: StyleKey, b = "northwind") {
-  return `/api/showcase?t=${t}&s=${s}&b=${b}`;
+export function showcaseUrl(t: string, s: StyleKey, b = "northwind", opts: { dark?: boolean; assemble?: boolean } = {}) {
+  return `/api/showcase?t=${t}&s=${s}&b=${b}${opts.dark ? "&d=1" : ""}${opts.assemble ? "&a=1" : ""}`;
 }
+
+/** Static thumbnails of real renders (public/showcase), made by scripts/showcase-thumbs.js. */
+export const thumb = (t: string, s: StyleKey, b = "northwind", dark = false) => `/showcase/${t}-${s}-${b}${dark ? "-dark" : ""}.webp`;

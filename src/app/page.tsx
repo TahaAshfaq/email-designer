@@ -1,253 +1,324 @@
-/* eslint-disable @next/next/no-img-element -- small static SVGs from /public */
+/* eslint-disable @next/next/no-img-element -- static WebP thumbnails and SVGs from /public */
 import type { Metadata } from "next";
 import Link from "next/link";
-import {
-  ArrowRight, Check, Copy, FileText, Layers, Moon, MousePointerClick, Palette, Paperclip, Smartphone, Sparkles, Wand2,
-} from "lucide-react";
-import { EmailFrame } from "@/components/landing/EmailFrame";
-import { StyleGallery } from "@/components/landing/StyleGallery";
-import { TypedPrompt } from "@/components/landing/TypedPrompt";
-import { DEMO_BRANDS, showcaseUrl } from "@/lib/landing/showcase";
+import { ArrowRight, Check, FileText, Paperclip, Plus } from "lucide-react";
+import { HeroDemo } from "@/components/landing/HeroDemo";
+import { Plane } from "@/components/landing/Plane";
+import { Reveal } from "@/components/landing/Reveal";
+import { STYLES } from "@/lib/email/styles";
+import { thumb } from "@/lib/landing/showcase";
 
 export const metadata: Metadata = {
-  title: "Emolu — Beautiful emails, designed from one sentence",
-  description: "Describe the email you need. Emolu designs it in your brand, lets you edit everything, and copies straight into Gmail.",
+  title: "Emolu — Type a sentence. Get a gorgeous email.",
+  description: "Emolu turns one line into a beautiful, on-brand email you can edit in place and paste straight into Gmail.",
 };
 
 const APP = "/app";
+// The plane flies around the headline, never across it: up the left margin, over the top, down the right.
+const TRAIL = "M 70 540 C 10 360, 60 140, 300 90 S 820 10, 1010 90 S 1210 260, 1150 420";
 
-function Logo({ className = "h-[34px]" }: { className?: string }) {
-  return <img src="/brand/emolu-logo.svg" alt="Emolu" width={83} height={34} className={`${className} w-auto`} />;
+// ---------- small pieces ----------
+
+function Logo({ className = "h-[36px]" }: { className?: string }) {
+  return <img src="/brand/emolu-logo.svg" alt="Emolu" width={88} height={36} className={`${className} w-auto`} />;
 }
 
-function CTA({ children = "Start designing — free", size = "lg" }: { children?: React.ReactNode; size?: "lg" | "md" }) {
+function Sticker({ children, className = "", r = 0, tone = "white" }: { children: React.ReactNode; className?: string; r?: number; tone?: "white" | "pink" | "blue" | "ink" }) {
+  const tones = {
+    white: "bg-white text-ink border-[#EFE3F3]",
+    pink: "bg-candy-100 text-candy-700 border-candy-300",
+    blue: "bg-ocean-100 text-ocean-700 border-ocean-300",
+    ink: "bg-ink text-white border-ink",
+  };
   return (
-    <Link href={APP}
-      className={`group inline-flex items-center gap-2 rounded-full bg-zinc-900 font-medium text-white shadow-[0_8px_24px_-8px_rgba(24,24,27,.5)] transition hover:bg-zinc-800 ${size === "lg" ? "h-12 px-6 text-[15px]" : "h-10 px-5 text-[14px]"}`}>
+    <div className={`sticker inline-flex items-center gap-2 rounded-2xl border-2 border-b-4 px-3.5 py-2 font-fun text-[15px] font-semibold ${tones[tone]} ${className}`} style={{ transform: `rotate(${r}deg)` }}>
       {children}
-      <ArrowRight size={16} className="transition-transform group-hover:translate-x-0.5" />
-    </Link>
-  );
-}
-
-function SectionHead({ eyebrow, title, sub }: { eyebrow: string; title: React.ReactNode; sub?: string }) {
-  return (
-    <div className="mx-auto max-w-2xl text-center">
-      <div className="mb-3 text-[13px] font-semibold uppercase tracking-[0.14em] text-brand-600">{eyebrow}</div>
-      <h2 className="font-display text-[32px] font-semibold leading-[1.15] tracking-[-0.02em] text-zinc-900 sm:text-[42px]">{title}</h2>
-      {sub && <p className="mt-4 text-[17px] leading-relaxed text-zinc-600">{sub}</p>}
     </div>
   );
 }
 
-const STEPS = [
-  { icon: Sparkles, title: "Describe it", body: "Say what the email is for, in a sentence. Attach a brief, a PDF or photos if you have them." },
-  { icon: MousePointerClick, title: "Make it yours", body: "Click any text to edit it. Swap layouts, colors and backgrounds, or ask AI to change one section." },
-  { icon: Copy, title: "Send it", body: "Copy it into Gmail in one click, or export clean HTML for any email tool." },
+function Thumb({ src, alt, className = "" }: { src: string; alt: string; className?: string }) {
+  return <img src={src} alt={alt} width={640} height={900} loading="lazy" decoding="async" className={`block h-auto w-full ${className}`} />;
+}
+
+function Heading({ kicker, children, sub, center = true }: { kicker?: string; children: React.ReactNode; sub?: string; center?: boolean }) {
+  return (
+    <div className={center ? "mx-auto max-w-3xl text-center" : "max-w-xl"}>
+      {kicker && <div className="mb-3 font-fun text-[17px] font-semibold text-candy-700">{kicker}</div>}
+      <h2 className="font-fun text-[40px] font-semibold leading-[1.05] tracking-[-0.01em] text-ink sm:text-[54px]">{children}</h2>
+      {sub && <p className="mt-5 text-[18px] leading-relaxed text-ink/65">{sub}</p>}
+    </div>
+  );
+}
+
+// ---------- story rows: product compositions ----------
+
+function ComposerVisual() {
+  return (
+    <div className="relative mx-auto w-full max-w-[460px]">
+      <div className="card3d p-5 shadow-[0_24px_60px_-30px_rgba(197,13,191,.4)]">
+        <span className="inline-flex rounded-lg bg-zinc-100 px-2 py-1 text-[12.5px] font-medium text-zinc-600">✉️ Whole email</span>
+        <div className="mt-3 flex gap-2.5">
+          <div className="relative h-16 w-16 overflow-hidden rounded-xl ring-2 ring-[#EFE3F3]">
+            <img src={thumb("event", "playful", "bloom")} alt="" className="absolute -top-2 left-0 w-full" loading="lazy" />
+          </div>
+          <div className="flex h-16 w-16 flex-col items-center justify-center gap-0.5 rounded-xl bg-zinc-50 ring-2 ring-[#EFE3F3]">
+            <FileText size={18} className="text-zinc-500" /><span className="text-[10px] font-bold text-zinc-500">PDF</span>
+          </div>
+        </div>
+        <p className="mt-4 font-display text-[16px] leading-relaxed text-ink">
+          Invite our community to Builders&apos; Night in SF. Warm and friendly, with an RSVP button. Details are in the brief.
+        </p>
+        <div className="mt-5 flex items-center justify-between">
+          <span className="flex items-center gap-1.5 text-[14px] font-medium text-zinc-500"><Paperclip size={15} /> Attach</span>
+          <span className="btn3d btn3d-pink h-10 px-4 text-[14px]">Design it</span>
+        </div>
+      </div>
+      <Sticker tone="blue" r={-6} className="bob absolute -left-6 -top-5 text-[14px]">📄 Reads your PDF</Sticker>
+      <Sticker tone="pink" r={5} className="bob absolute -bottom-6 -right-3 text-[14px] [animation-delay:1s]">📸 Uses your photos</Sticker>
+    </div>
+  );
+}
+
+function EditVisual() {
+  return (
+    <div className="relative mx-auto w-full max-w-[480px]">
+      <div className="card3d overflow-hidden">
+        {/* Fixed aspect ratio so the selection outline stays on the hero at every width. */}
+        <div className="relative aspect-[640/560] overflow-hidden">
+          <img src={thumb("launch", "playful", "fernway")} alt="An email being edited" loading="lazy" className="absolute -top-[8%] left-0 w-full" />
+          {/* selection outline + tag, like the editor */}
+          <div className="absolute inset-x-[5%] top-[18%] h-[61%] rounded-md shadow-[inset_0_0_0_2.5px_#E33AD8]">
+            <span className="absolute -top-[26px] left-0 rounded-t-lg bg-candy-600 px-2.5 py-1 font-fun text-[13px] font-semibold text-white">Hero section</span>
+          </div>
+        </div>
+      </div>
+      {/* format toolbar, as in the editor */}
+      <div className="bob absolute -right-4 top-[6%] hidden items-center sm:flex gap-1 rounded-xl bg-ink p-1.5 shadow-xl [--r:3deg]">
+        <span className="grid h-8 w-8 place-items-center rounded-lg text-[15px] font-extrabold text-white">B</span>
+        <span className="grid h-8 w-8 place-items-center rounded-lg font-serif text-[16px] italic text-white">I</span>
+        <span className="mx-0.5 h-5 w-px bg-white/20" />
+        <span className="flex h-8 items-center gap-1.5 rounded-lg bg-candy-600 px-2.5 text-[13px] font-semibold text-white">🔗 Link</span>
+      </div>
+      <Sticker tone="white" r={-5} className="bob absolute -bottom-5 -left-4 text-[14px] [animation-delay:.8s]">✏️ Click to edit</Sticker>
+    </div>
+  );
+}
+
+function BrandVisual() {
+  return (
+    <div className="relative mx-auto h-[440px] w-full max-w-[480px]">
+      <div className="absolute left-0 top-6 w-[58%] -rotate-3 overflow-hidden rounded-[22px] border-2 border-b-[6px] border-[#EFE3F3] bg-white shadow-xl">
+        <Thumb src={thumb("event", "playful", "northwind")} alt="An invitation in light mode" />
+      </div>
+      <div className="absolute right-0 top-16 w-[58%] rotate-3 overflow-hidden rounded-[22px] border-2 border-b-[6px] border-ink bg-ink shadow-xl">
+        <Thumb src={thumb("event", "playful", "northwind", true)} alt="The same invitation in dark mode" />
+      </div>
+      {/* brand card, as in Branding */}
+      <div className="card3d absolute -bottom-2 left-1/2 w-[270px] -translate-x-1/2 p-4">
+        <div className="flex items-center gap-2"><span className="h-3.5 w-3.5 rounded-[4px] bg-[#4F46E5]" /><span className="font-fun text-[16px] font-semibold text-ink">Northwind</span></div>
+        <div className="mt-3 flex gap-1.5">
+          {["#4F46E5", "#8B5CF6", "#F59E0B", "#0F172A", "#F4F4F5"].map((c) => <span key={c} className="h-8 flex-1 rounded-lg ring-1 ring-black/5" style={{ background: c }} />)}
+        </div>
+        <div className="mt-3 flex justify-between text-[12.5px] text-zinc-500"><span>Headings · Inter</span><span>☀️ / 🌙</span></div>
+      </div>
+    </div>
+  );
+}
+
+function SendVisual() {
+  return (
+    <div className="relative mx-auto w-full max-w-[480px]">
+      <div className="card3d overflow-hidden">
+        <div className="flex items-center justify-between bg-ink px-4 py-2.5 text-[13px] font-medium text-white">New message <span className="text-white/50">— ▢ ✕</span></div>
+        <div className="space-y-0 border-b-2 border-[#EFE3F3] px-4 text-[13.5px] text-zinc-500">
+          <div className="border-b border-zinc-100 py-2">To <span className="ml-2 text-ink">customers@northwind.com</span></div>
+          <div className="py-2">Subject <span className="ml-2 text-ink">Workflows is here 🎉</span></div>
+        </div>
+        <div className="relative h-[300px] overflow-hidden bg-zinc-50 px-6 pt-4">
+          <div className="overflow-hidden rounded-t-xl shadow-md"><Thumb src={thumb("launch", "bold", "northwind")} alt="The email pasted into a draft" /></div>
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-zinc-50" />
+        </div>
+      </div>
+      <div className="bob absolute -top-6 right-2 flex items-stretch rounded-full [--r:4deg]">
+        <span className="pill-copy flex items-center gap-1.5 rounded-l-full px-4 py-2 text-[14px] font-medium text-ink">
+          <Check size={15} className="text-emerald-600" strokeWidth={3} /> Copied for <img src="/brand/gmail.svg" alt="" width={16} height={12} /> Gmail
+        </span>
+        <span className="pill-export rounded-r-full px-4 py-2 text-[14px] font-medium text-ink">Export</span>
+      </div>
+      <Sticker tone="blue" r={-4} className="bob absolute -bottom-5 -left-4 text-[14px] [animation-delay:1.2s]">📮 Gmail, Outlook & Apple Mail</Sticker>
+    </div>
+  );
+}
+
+const STORY = [
+  { kicker: "1 · Describe", title: <>Say it like you&apos;d say it to a <span className="marker">friend</span>.</>, body: "Type what the email is for. Drop in a brief, a PDF or a few photos and Emolu builds the email from your real details.", tone: "bg-candy-50", Visual: ComposerVisual },
+  { kicker: "2 · Edit", title: <>Click anything. Change <span className="marker">everything</span>.</>, body: "Edit words right in the email, make them bold or a link, switch layouts, colors and backgrounds. Or ask AI to redo just one section.", tone: "bg-ocean-50", Visual: EditVisual },
+  { kicker: "3 · Brand", title: <>Your brand, on <span className="marker">autopilot</span>.</>, body: "Add your logo, colors and fonts once. Every email follows them, in light mode and in dark mode.", tone: "bg-candy-50", Visual: BrandVisual },
+  { kicker: "4 · Send", title: <>From Emolu to inbox in <span className="marker">one click</span>.</>, body: "Copy for Gmail and paste it into a draft, or export clean email HTML for any email tool.", tone: "bg-ocean-50", Visual: SendVisual },
 ];
 
-const FEATURES = [
-  { icon: MousePointerClick, title: "Edit right in the email", body: "Click to change words, select text to bold it or add a link, and click images and buttons to change them." },
-  { icon: Wand2, title: "AI that edits, not just writes", body: "Select a section and ask for a change. Only that part is redesigned; the rest stays as you left it." },
-  { icon: Paperclip, title: "Bring your own material", body: "Attach photos, videos, PDFs or notes. Emolu reads them and builds the email from your real details." },
-  { icon: Palette, title: "Always on brand", body: "Set your logo, colors and fonts once. Every email and every style follows them." },
-  { icon: Moon, title: "Dark mode, designed", body: "Give your brand a dark palette and preview every email the way dark-mode readers will see it." },
-  { icon: Smartphone, title: "Built for every inbox", body: "Real email HTML that holds up in Gmail, Outlook and Apple Mail, and stacks neatly on phones." },
+const WALL_A = [
+  thumb("newsletter", "editorial", "bloom"), thumb("event", "bold", "fernway"), thumb("outreach", "personal", "northwind"),
+  thumb("launch", "tech", "northwind"), thumb("newsletter", "elegant", "northwind"), thumb("event", "playful", "bloom"),
+];
+const WALL_B = [
+  thumb("launch", "playful", "fernway"), thumb("newsletter", "classic", "fernway"), thumb("launch", "bold", "bloom", true),
+  thumb("outreach", "minimal", "fernway"), thumb("event", "tech", "northwind", true), thumb("newsletter", "playful", "northwind"),
 ];
 
 const FAQ = [
   { q: "Is Emolu free?", a: "Yes, Emolu is free while it's in beta. There's no signup: open the editor and start designing." },
-  { q: "Will my email look right in Gmail and Outlook?", a: "Emolu writes email-safe HTML (the table-based kind email apps expect) with styles inlined, and checks text contrast for you. Use “Copy for Gmail” to paste it into a Gmail draft, or export the HTML." },
-  { q: "Do I need to know design or code?", a: "No. Describe what you want and pick a style. Everything else is click-to-edit." },
-  { q: "Can I use my own brand?", a: "Yes. Add your logo, colors, fonts and tone of voice in Branding, including an optional dark mode palette. Every email follows them." },
-  { q: "Which AI does Emolu use?", a: "Claude, by Anthropic. Emolu asks before every AI run, so nothing is generated without you." },
-  { q: "Where are my emails stored?", a: "In your browser, on your device. Images and files you attach are uploaded so email apps can show them." },
+  { q: "Will it look right in Gmail and Outlook?", a: "Emolu writes email-safe HTML (the table-based kind email apps expect) with styles inlined, and checks text contrast for you. “Copy for Gmail” pastes it into a draft; Export gives you the HTML." },
+  { q: "Do I need design or coding skills?", a: "Nope. Describe what you want and pick a style. Everything else is click-to-edit." },
+  { q: "Can I use my own brand?", a: "Yes. Add your logo, colors, fonts and tone of voice in Branding, plus an optional dark-mode palette. Every email follows them." },
+  { q: "Which AI does Emolu use?", a: "Claude, by Anthropic. Emolu asks before every AI run, so nothing happens without you." },
+  { q: "Where are my emails saved?", a: "In your browser, on your device. Images and files you attach are uploaded so email apps can show them." },
 ];
+
+// ---------- page ----------
 
 export default function Landing() {
   return (
-    <div className="min-h-full bg-[#FBFBFD] text-zinc-900">
+    <div className="min-h-full overflow-x-clip bg-white font-display text-ink">
       {/* nav */}
-      <header className="sticky top-0 z-40 border-b border-zinc-200/60 bg-white/75 backdrop-blur-xl">
-        <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
+      <header className="sticky top-0 z-50 border-b-2 border-[#F6EDF8] bg-white/85 backdrop-blur-xl">
+        <nav className="mx-auto flex h-[72px] max-w-6xl items-center justify-between px-5">
           <Link href="/" aria-label="Emolu home"><Logo /></Link>
-          <div className="hidden items-center gap-8 text-[14px] text-zinc-600 md:flex">
-            <a href="#how" className="transition hover:text-zinc-900">How it works</a>
-            <a href="#styles" className="transition hover:text-zinc-900">Styles</a>
-            <a href="#features" className="transition hover:text-zinc-900">Features</a>
-            <a href="#faq" className="transition hover:text-zinc-900">FAQ</a>
+          <div className="hidden items-center gap-9 font-fun text-[16.5px] font-medium text-ink/70 md:flex">
+            <a href="#how" className="transition hover:text-candy-700">How it works</a>
+            <a href="#styles" className="transition hover:text-candy-700">Styles</a>
+            <a href="#faq" className="transition hover:text-candy-700">FAQ</a>
           </div>
-          <CTA size="md">Open editor</CTA>
+          <Link href={APP} className="btn3d btn3d-pink h-11 px-5 text-[16px]">Open editor</Link>
         </nav>
       </header>
 
       <main>
         {/* hero */}
-        <section className="landing-glow relative overflow-hidden">
-          <div className="canvas-dots pointer-events-none absolute inset-0 opacity-60 [mask-image:linear-gradient(to_bottom,black,transparent_70%)]" aria-hidden />
-          <div className="relative mx-auto max-w-6xl px-5 pb-10 pt-16 text-center sm:pt-24">
-            <div className="rise mx-auto mb-6 inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-[13px] font-medium text-zinc-700 shadow-sm ring-1 ring-zinc-200">
-              <span className="h-1.5 w-1.5 rounded-full bg-fuchsia-500" /> AI email designer · Free in beta
-            </div>
-            <h1 className="rise mx-auto max-w-4xl font-display text-[44px] font-semibold leading-[1.05] tracking-[-0.035em] sm:text-[68px]">
-              Beautiful emails, <span className="text-gradient">designed from one sentence.</span>
-            </h1>
-            <p className="rise mx-auto mt-6 max-w-2xl text-[18px] leading-relaxed text-zinc-600 sm:text-[19px]">
-              Describe the email you need. Emolu designs it in your brand, lets you edit every word, layout and color, and copies it straight into Gmail.
-            </p>
-            <div className="rise mt-9 flex flex-wrap items-center justify-center gap-3">
-              <CTA />
-              <a href="#styles" className="inline-flex h-12 items-center rounded-full px-6 text-[15px] font-medium text-zinc-700 ring-1 ring-zinc-300 transition hover:bg-white hover:ring-zinc-400">See the styles</a>
-            </div>
-            <p className="mt-5 text-[13px] text-zinc-500">No signup · Works in Gmail, Outlook and Apple Mail</p>
+        <section className="relative">
+          {/* soft color fields */}
+          <div className="pointer-events-none absolute inset-0 -z-0" aria-hidden
+            style={{ background: "radial-gradient(38% 45% at 12% 18%, #FFE4FD 0%, transparent 70%), radial-gradient(35% 40% at 90% 12%, #E0FAFF 0%, transparent 70%), radial-gradient(40% 35% at 50% 100%, #FFF4FE 0%, transparent 70%)" }} />
+          {/* paper plane mascot on its trail */}
+          <div className="pointer-events-none absolute left-1/2 top-6 hidden h-[560px] w-[1200px] -translate-x-1/2 lg:block" aria-hidden>
+            <svg width="1200" height="560" className="absolute inset-0"><path d={TRAIL} fill="none" stroke="#FF9BF8" strokeWidth="3" strokeLinecap="round" className="trail" /></svg>
+            <div className="plane-fly absolute left-0 top-0" style={{ ["--path" as string]: `path("${TRAIL}")` }}><Plane size={54} /></div>
           </div>
 
-          {/* product visual: the editor, with a real email */}
-          <div className="relative mx-auto max-w-6xl px-5 pb-24">
-            <div className="overflow-hidden rounded-2xl bg-white shadow-[0_2px_4px_rgba(0,0,0,.04),0_40px_80px_-30px_rgba(30,27,75,.45)] ring-1 ring-zinc-900/10">
-              <div className="flex h-11 items-center gap-1.5 border-b border-zinc-100 bg-zinc-50/80 px-4">
-                <span className="h-3 w-3 rounded-full bg-[#FF5F57]" /><span className="h-3 w-3 rounded-full bg-[#FEBC2E]" /><span className="h-3 w-3 rounded-full bg-[#28C840]" />
-                <div className="mx-auto flex h-7 w-full max-w-sm items-center justify-center rounded-md bg-white text-[12px] text-zinc-400 ring-1 ring-zinc-200">emolu · Product launch</div>
-              </div>
-              <div className="canvas-dots grid gap-4 p-4 md:grid-cols-[250px_1fr] lg:grid-cols-[250px_1fr_210px]">
-                {/* AI panel */}
-                <div className="hidden flex-col rounded-xl bg-white p-3 text-left shadow-sm ring-1 ring-zinc-200 md:flex">
-                  <div className="mb-3 flex items-center gap-1.5 text-[12.5px] font-semibold text-zinc-800"><Sparkles size={13} className="text-brand-500" /> Design with AI</div>
-                  <div className="ml-auto max-w-[92%] rounded-2xl rounded-br-md bg-zinc-900 px-3 py-2 text-[12.5px] leading-relaxed text-white">
-                    <TypedPrompt text="Announce our Workflows launch to existing customers. Upbeat, with a link to the demo." />
-                  </div>
-                  <div className="mt-3 max-w-[92%] rounded-2xl rounded-bl-md bg-white px-3 py-2 text-[12.5px] leading-relaxed text-zinc-700 ring-1 ring-zinc-200">
-                    Done: 7 sections, in your brand. Click anything to change it.
-                  </div>
-                  <div className="mt-auto rounded-xl p-2 text-[12px] text-zinc-400 ring-1 ring-zinc-200">
-                    <span className="mb-1.5 inline-block rounded-md bg-brand-50 px-1.5 py-0.5 text-[11px] font-medium text-brand-700 ring-1 ring-brand-200">Hero section</span>
-                    <div>Make the headline punchier…</div>
-                  </div>
-                </div>
-                {/* email */}
-                <div className="mx-auto w-full max-w-[600px] overflow-hidden rounded-xl bg-white shadow-[0_1px_2px_rgba(0,0,0,.06),0_20px_40px_-20px_rgba(0,0,0,.25)] ring-1 ring-zinc-900/5">
-                  <EmailFrame eager src={showcaseUrl("launch", "bold")} title="A product launch email designed by Emolu" maxHeight={560} />
-                </div>
-                {/* style panel */}
-                <div className="hidden rounded-xl bg-white p-3 text-left shadow-sm ring-1 ring-zinc-200 lg:block">
-                  <div className="mb-2 text-[12px] font-semibold text-zinc-700">Style</div>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {["Minimal", "Bold", "Editorial", "Playful", "Classic", "Elegant"].map((n) => (
-                      <div key={n} className={`rounded-lg p-1.5 text-[11px] font-medium ${n === "Bold" ? "bg-brand-50 text-brand-700 ring-2 ring-brand-500" : "text-zinc-500 ring-1 ring-zinc-200"}`}>
-                        <div className={`mb-1 h-7 rounded ${n === "Bold" ? "bg-brand-500" : n === "Elegant" ? "bg-zinc-900" : n === "Editorial" ? "bg-[#F2EBDF]" : n === "Playful" ? "bg-brand-100" : "bg-zinc-100"}`} />
-                        {n}
-                      </div>
-                    ))}
-                  </div>
-                  <div className="mt-4 space-y-2 text-[11.5px] text-zinc-500">
-                    <div className="flex items-center justify-between">Layout <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-zinc-700">Card</span></div>
-                    <div className="flex items-center justify-between">Buttons <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-zinc-700">Pill</span></div>
-                  </div>
-                </div>
-              </div>
+          <div className="relative z-10 mx-auto max-w-6xl px-5 pb-16 pt-16 text-center sm:pt-24">
+            <Sticker tone="pink" r={-3} className="mb-7 text-[15px]">💌 The AI email designer · free in beta</Sticker>
+            <h1 className="mx-auto max-w-[900px] font-fun text-[52px] font-semibold leading-[0.98] tracking-[-0.02em] text-ink sm:text-[84px]">
+              Type a sentence.<br />Get a <span className="relative inline-block">
+                <span className="relative z-10 text-candy-600">gorgeous</span>
+                <svg className="absolute -bottom-2 left-0 z-0 h-4 w-full sm:-bottom-3 sm:h-5" viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden>
+                  <path d="M3 14 C 50 4, 90 18, 140 9 S 240 4, 297 11" fill="none" stroke="#42A7FF" strokeWidth="6" strokeLinecap="round" />
+                </svg>
+              </span> email.
+            </h1>
+            <p className="mx-auto mt-8 max-w-[620px] text-[18.5px] leading-relaxed text-ink/65 sm:text-[20px]">
+              Emolu turns one line into a beautiful, on-brand email you can edit in place and drop straight into Gmail. No templates. No code. No fuss.
+            </p>
+            <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
+              <Link href={APP} className="btn3d btn3d-pink h-14 px-7 text-[19px] font-bold">Start designing, it&apos;s free <ArrowRight size={20} strokeWidth={2.6} /></Link>
+              <a href="#how" className="btn3d btn3d-white h-14 px-7 text-[19px]">See how it works</a>
             </div>
-            {/* floating proof chips, on the frame's top edge where they cover nothing */}
-            <div className="float-slow absolute right-12 top-[-16px] hidden items-center gap-2 rounded-full bg-white px-3.5 py-2 text-[13px] font-medium text-zinc-700 shadow-lg ring-1 ring-zinc-200 lg:flex">
-              <img src="/brand/gmail.svg" alt="" width={16} height={12} /> Copied for Gmail <Check size={14} className="text-emerald-600" />
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 font-fun text-[15.5px] font-medium text-ink/55">
+              <span>✓ No signup</span><span>✓ Works in Gmail &amp; Outlook</span><span>✓ Your brand, built in</span>
             </div>
-            <div className="float-slow absolute left-28 top-[-16px] hidden items-center gap-2 rounded-full bg-white px-3.5 py-2 text-[13px] font-medium text-zinc-700 shadow-lg ring-1 ring-zinc-200 [animation-delay:1.5s] lg:flex">
-              <Moon size={14} className="text-brand-600" /> Dark mode ready
+          </div>
+
+          {/* live demo */}
+          <div className="relative z-10 mx-auto max-w-[920px] px-4 pb-28">
+            <HeroDemo />
+            {/* Side stickers only where there's room beside the demo. */}
+            <div className="hidden xl:block" aria-hidden>
+              <Sticker tone="white" r={-8} className="bob absolute -left-16 top-40">🎨 8 styles</Sticker>
+              <Sticker tone="blue" r={7} className="bob absolute -right-20 top-72 [animation-delay:1.4s]">🌙 Dark mode</Sticker>
+              <Sticker tone="pink" r={-5} className="bob absolute -right-14 bottom-52 [animation-delay:.7s]">✏️ Edit anything</Sticker>
             </div>
           </div>
         </section>
 
-        {/* how it works */}
-        <section id="how" className="scroll-mt-20 border-t border-zinc-200/60 bg-white py-24">
-          <div className="mx-auto max-w-6xl px-5">
-            <SectionHead eyebrow="How it works" title="From idea to inbox in a minute" sub="No templates to wrestle with, no HTML to fix. Just say what you need." />
-            <div className="mt-14 grid gap-5 md:grid-cols-3">
-              {STEPS.map((s, i) => (
-                <div key={s.title} className="relative rounded-2xl bg-[#FBFBFD] p-7 ring-1 ring-zinc-200/80">
-                  <div className="mb-5 flex items-center justify-between">
-                    <span className="grid h-11 w-11 place-items-center rounded-xl bg-white text-brand-600 shadow-sm ring-1 ring-zinc-200"><s.icon size={20} /></span>
-                    <span className="font-display text-[40px] font-semibold leading-none text-zinc-200">0{i + 1}</span>
+        {/* wall of emails */}
+        <section className="relative overflow-hidden bg-ink py-24 text-white">
+          <div className="mx-auto max-w-3xl px-5 text-center">
+            <h2 className="font-fun text-[38px] font-semibold leading-[1.05] sm:text-[52px]">Every email here was <span className="text-candy-300">made with Emolu</span>.</h2>
+            <p className="mt-4 text-[18px] text-white/60">Eight styles. Any brand. Light or dark.</p>
+          </div>
+          <div className="marquee-wrap mt-14 space-y-6 [mask-image:linear-gradient(90deg,transparent,black_8%,black_92%,transparent)]">
+            {[WALL_A, WALL_B].map((row, ri) => (
+              <div key={ri} className={`marquee ${ri ? "rev" : ""}`} style={{ ["--dur" as string]: ri ? "70s" : "60s" }}>
+                {[...row, ...row].map((src, i) => (
+                  <div key={i} className="mx-3 w-[250px] shrink-0 overflow-hidden rounded-[20px] bg-white shadow-[0_20px_40px_-20px_rgba(0,0,0,.6)] ring-1 ring-white/10" style={{ transform: `rotate(${i % 2 ? 1.5 : -1.5}deg)` }}>
+                    <img src={src} alt="" width={640} height={900} loading="lazy" decoding="async" className="block h-auto w-full" />
                   </div>
-                  <h3 className="font-display text-[19px] font-semibold text-zinc-900">{s.title}</h3>
-                  <p className="mt-2 text-[15px] leading-relaxed text-zinc-600">{s.body}</p>
-                </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* how it works: four story rows */}
+        <section id="how" className="scroll-mt-20 py-28">
+          <div className="mx-auto max-w-6xl px-5">
+            <Heading kicker="How it works" sub="Four steps, about a minute. Really.">From idea to inbox, <span className="marker">the fun way</span>.</Heading>
+            <div className="mt-20 space-y-10">
+              {STORY.map((s, i) => (
+                <Reveal key={s.kicker}>
+                  <div className={`grid items-center gap-12 overflow-hidden rounded-[40px] px-7 py-14 sm:px-14 lg:grid-cols-2 ${s.tone}`}>
+                    <div className={i % 2 ? "lg:order-2" : ""}>
+                      <div className="mb-4 inline-flex rounded-full bg-white px-3.5 py-1 font-fun text-[15px] font-semibold text-candy-700 ring-2 ring-[#EFE3F3]">{s.kicker}</div>
+                      <h3 className="font-fun text-[34px] font-semibold leading-[1.08] text-ink sm:text-[44px]">{s.title}</h3>
+                      <p className="mt-5 max-w-md text-[18px] leading-relaxed text-ink/65">{s.body}</p>
+                    </div>
+                    <div className={i % 2 ? "lg:order-1" : ""}><s.Visual /></div>
+                  </div>
+                </Reveal>
               ))}
             </div>
           </div>
         </section>
 
         {/* styles */}
-        <section id="styles" className="scroll-mt-20 py-24">
+        <section id="styles" className="scroll-mt-20 bg-candy-50 py-28">
           <div className="mx-auto max-w-6xl px-5">
-            <SectionHead eyebrow="Styles" title={<>Eight looks. <span className="text-gradient">One click.</span></>}
-              sub="Each style redesigns the whole email (type, spacing, layouts and decoration) while keeping your brand. Pick one and fine-tune from there." />
-            <div className="mt-14"><StyleGallery /></div>
-          </div>
-        </section>
-
-        {/* brand */}
-        <section className="border-y border-zinc-200/60 bg-white py-24">
-          <div className="mx-auto max-w-6xl px-5">
-            <SectionHead eyebrow="Your brand" title="Set it once. Every email follows."
-              sub="Logo, colors, fonts and tone of voice go into Branding. Here's the same invitation for three different brands." />
-            <div className="mt-14 grid gap-6 md:grid-cols-3">
-              {(["northwind", "bloom", "fernway"] as const).map((b) => {
-                const br = DEMO_BRANDS[b]!;
-                return (
-                  <figure key={b}>
-                    <div className="overflow-hidden rounded-2xl bg-white shadow-[0_1px_2px_rgba(0,0,0,.05),0_24px_48px_-28px_rgba(0,0,0,.35)] ring-1 ring-zinc-900/5">
-                      <EmailFrame src={showcaseUrl("event", "playful", b)} title={`Event invitation for ${br.name}`} maxHeight={520} />
+            <Heading kicker="Styles" sub="Each style redesigns the whole email: type, spacing, layouts and little details. Your brand colors stay yours.">
+              Eight styles. <span className="marker">Zero</span> design skills.
+            </Heading>
+            <div className="mt-16 grid grid-cols-2 gap-5 sm:gap-7 lg:grid-cols-4">
+              {STYLES.map((s, i) => (
+                <Reveal key={s.key} delay={(i % 4) * 80}>
+                  <figure className="group">
+                    <div className="overflow-hidden rounded-[22px] border-2 border-b-[6px] border-[#EFE3F3] bg-white transition duration-300 group-hover:-translate-y-1.5 group-hover:rotate-[-1deg] group-hover:border-candy-300">
+                      <div className="h-[260px] overflow-hidden sm:h-[300px]"><Thumb src={thumb("launch", s.key)} alt={`The launch email in the ${s.name} style`} /></div>
                     </div>
-                    <figcaption className="mt-4 flex items-center gap-2.5">
-                      <span className="flex -space-x-1">
-                        {[br.primaryColor, br.secondaryColor, br.accentColor].map((c) => <span key={c} className="h-4 w-4 rounded-full ring-2 ring-white" style={{ background: c }} />)}
-                      </span>
-                      <span className="text-[14px] font-medium text-zinc-800">{br.name}</span>
-                      <span className="text-[13px] text-zinc-400">· demo brand</span>
+                    <figcaption className="mt-3 px-1">
+                      <div className="font-fun text-[19px] font-semibold text-ink">{s.name}</div>
+                      <div className="text-[14px] text-ink/55">{s.desc}</div>
                     </figcaption>
                   </figure>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-
-        {/* features */}
-        <section id="features" className="scroll-mt-20 py-24">
-          <div className="mx-auto max-w-6xl px-5">
-            <SectionHead eyebrow="Features" title="Everything an email needs. Nothing it doesn't." />
-            <div className="mt-14 grid gap-px overflow-hidden rounded-2xl bg-zinc-200/70 ring-1 ring-zinc-200/70 sm:grid-cols-2 lg:grid-cols-3">
-              {FEATURES.map((f) => (
-                <div key={f.title} className="bg-white p-7">
-                  <span className="mb-4 grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-fuchsia-50 to-brand-50 text-brand-600 ring-1 ring-brand-100"><f.icon size={18} /></span>
-                  <h3 className="font-display text-[17px] font-semibold text-zinc-900">{f.title}</h3>
-                  <p className="mt-2 text-[14.5px] leading-relaxed text-zinc-600">{f.body}</p>
-                </div>
-              ))}
-            </div>
-            <div className="mt-6 grid gap-3 text-[13.5px] text-zinc-600 sm:grid-cols-3">
-              {[
-                { icon: Layers, t: "13 section types, 37 layouts" },
-                { icon: FileText, t: "Clean HTML export for any email tool" },
-                { icon: Copy, t: "One-click copy into Gmail" },
-              ].map((x) => (
-                <div key={x.t} className="flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 ring-1 ring-zinc-200/70"><x.icon size={15} className="text-zinc-400" /> {x.t}</div>
+                </Reveal>
               ))}
             </div>
           </div>
         </section>
 
         {/* faq */}
-        <section id="faq" className="scroll-mt-20 border-t border-zinc-200/60 bg-white py-24">
-          <div className="mx-auto max-w-3xl px-5">
-            <SectionHead eyebrow="FAQ" title="Questions, answered" />
-            <div className="mt-12 divide-y divide-zinc-200 border-y border-zinc-200">
+        <section id="faq" className="scroll-mt-20 py-28">
+          <div className="mx-auto grid max-w-6xl gap-12 px-5 lg:grid-cols-[1fr_1.4fr]">
+            <div>
+              <Heading center={false} kicker="FAQ" sub="Still curious? Open the editor and poke around. It's free.">Questions? <span className="marker">Answers.</span></Heading>
+              <Plane size={90} className="bob mt-10 hidden [--r:-12deg] lg:block" />
+            </div>
+            <div className="space-y-4">
               {FAQ.map((f) => (
-                <details key={f.q} className="group py-5">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-display text-[16.5px] font-medium text-zinc-900 [&::-webkit-details-marker]:hidden">
+                <details key={f.q} className="group card3d px-6 py-5 open:border-candy-300">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-fun text-[19px] font-semibold text-ink [&::-webkit-details-marker]:hidden">
                     {f.q}
-                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-zinc-100 text-zinc-500 transition group-open:rotate-45">+</span>
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-candy-100 text-candy-700 transition group-open:rotate-45 group-open:bg-candy-500 group-open:text-white"><Plus size={18} strokeWidth={3} /></span>
                   </summary>
-                  <p className="mt-3 pr-10 text-[15px] leading-relaxed text-zinc-600">{f.a}</p>
+                  <p className="mt-3 pr-12 text-[16.5px] leading-relaxed text-ink/65">{f.a}</p>
                 </details>
               ))}
             </div>
@@ -255,29 +326,31 @@ export default function Landing() {
         </section>
 
         {/* final CTA */}
-        <section className="px-5 py-24">
-          <div className="relative mx-auto max-w-6xl overflow-hidden rounded-3xl bg-zinc-950 px-6 py-20 text-center">
-            <div className="pointer-events-none absolute inset-0 opacity-80" aria-hidden
-              style={{ background: "radial-gradient(45% 70% at 15% 0%, rgba(245,85,234,.35), transparent 70%), radial-gradient(45% 70% at 90% 100%, rgba(85,125,245,.4), transparent 70%)" }} />
+        <section className="px-4 pb-24">
+          <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[44px] bg-candy-500 px-6 py-24 text-center">
+            <div className="pointer-events-none absolute inset-0" aria-hidden
+              style={{ background: "radial-gradient(40% 60% at 10% 10%, #FF9BF8 0%, transparent 70%), radial-gradient(45% 70% at 95% 100%, #42A7FF 0%, transparent 65%)" }} />
+            {/* clouds */}
+            <div className="pointer-events-none absolute -left-10 bottom-8 h-24 w-56 rounded-full bg-white/25 blur-[2px]" aria-hidden />
+            <div className="pointer-events-none absolute right-16 top-10 h-16 w-40 rounded-full bg-white/25 blur-[2px]" aria-hidden />
+            <Plane size={84} className="bob absolute left-[12%] top-14 hidden drop-shadow-[0_8px_0_rgba(0,0,0,.08)] [--r:-10deg] md:block" />
             <div className="relative">
-              <h2 className="mx-auto max-w-2xl font-display text-[34px] font-semibold leading-[1.1] tracking-[-0.025em] text-white sm:text-[48px]">Design your next email in a minute.</h2>
-              <p className="mx-auto mt-4 max-w-lg text-[17px] text-zinc-300">Free while in beta. No signup, no credit card.</p>
-              <Link href={APP} className="group mt-9 inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 text-[15px] font-medium text-zinc-900 transition hover:bg-zinc-100">
-                Start designing — free <ArrowRight size={16} className="transition-transform group-hover:translate-x-0.5" />
-              </Link>
+              <h2 className="mx-auto max-w-3xl font-fun text-[44px] font-bold leading-[1.0] text-white sm:text-[68px]">Your next email is one sentence away.</h2>
+              <p className="mx-auto mt-5 max-w-lg text-[19px] text-white/85">Free while in beta. No signup, no credit card.</p>
+              <Link href={APP} className="btn3d btn3d-white mt-10 h-14 px-8 text-[19px] font-bold">Start designing <ArrowRight size={20} strokeWidth={2.6} /></Link>
             </div>
           </div>
         </section>
       </main>
 
-      <footer className="border-t border-zinc-200/60 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 py-8 text-[13px] text-zinc-500 sm:flex-row">
-          <div className="flex items-center gap-3"><Logo className="h-[28px]" /> <span>AI email designer</span></div>
-          <div className="flex items-center gap-6">
-            <a href="#how" className="hover:text-zinc-800">How it works</a>
-            <a href="#styles" className="hover:text-zinc-800">Styles</a>
-            <a href="#faq" className="hover:text-zinc-800">FAQ</a>
-            <Link href={APP} className="font-medium text-zinc-800 hover:text-zinc-950">Open editor</Link>
+      <footer className="border-t-2 border-[#F6EDF8]">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-5 px-5 py-10 font-fun text-[15.5px] text-ink/55 sm:flex-row">
+          <div className="flex items-center gap-3"><Logo className="h-[32px]" /> <span>Made with 💌</span></div>
+          <div className="flex items-center gap-7">
+            <a href="#how" className="hover:text-candy-700">How it works</a>
+            <a href="#styles" className="hover:text-candy-700">Styles</a>
+            <a href="#faq" className="hover:text-candy-700">FAQ</a>
+            <Link href={APP} className="font-semibold text-ink hover:text-candy-700">Open editor</Link>
           </div>
           <div>© 2026 Emolu</div>
         </div>

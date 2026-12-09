@@ -13,7 +13,17 @@ export function previewInjection(labels: Record<string, string>, selectedId: str
     .aed-edit{outline:none;border-radius:3px;transition:background-color .12s, box-shadow .12s;cursor:text;}
     .aed-edit:hover{background-color:rgba(99,102,241,.08);box-shadow:0 0 0 3px rgba(99,102,241,.08);}
     .aed-edit[contenteditable="true"]{background-color:rgba(99,102,241,.06);box-shadow:0 0 0 2px rgba(99,102,241,.55);cursor:text;}
-    div.aed-edit[contenteditable="true"]{white-space:pre-wrap;}
+    div.aed-edit[contenteditable="true"]:not([data-aed-raw]){white-space:pre-wrap;}
+    #aed-fmt{position:absolute;z-index:2147483647;display:flex;align-items:center;gap:2px;padding:4px;border-radius:10px;background:#18181b;box-shadow:0 10px 28px -6px rgba(0,0,0,.35);font:500 12.5px Inter,system-ui,sans-serif;}
+    #aed-fmt button{min-width:28px;height:28px;border:0;border-radius:7px;background:transparent;color:#e4e4e7;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 6px;font:inherit;}
+    #aed-fmt button:hover{background:#3f3f46;color:#fff;}
+    #aed-fmt button.on{background:#4f46e5;color:#fff;}
+    #aed-fmt .b{font-weight:800;font-size:13.5px;} #aed-fmt .i{font-style:italic;font-family:Georgia,serif;font-size:14px;}
+    #aed-fmt .sep{width:1px;height:18px;background:#3f3f46;margin:0 3px;}
+    #aed-fmt input{height:28px;width:190px;border:0;border-radius:7px;padding:0 9px;background:#27272a;color:#fff;font:13px Inter,system-ui,sans-serif;outline:none;}
+    #aed-fmt input::placeholder{color:#71717a;}
+    #aed-fmt .apply{background:#fff;color:#18181b;font-weight:600;padding:0 10px;} #aed-fmt .apply:hover{background:#e4e4e7;color:#18181b;}
+    #aed-fmt .danger{color:#fca5a5;} #aed-fmt .danger:hover{background:#7f1d1d;color:#fff;}
     .aed-ph{cursor:pointer;transition:filter .12s;}
     .aed-ph:hover{filter:brightness(.97);}
     #aed-hover,#aed-sel{position:absolute;pointer-events:none;z-index:2147483646;border-radius:2px;transition:all .12s ease;}
@@ -82,13 +92,116 @@ export function previewInjection(labels: Record<string, string>, selectedId: str
     });
     document.addEventListener("mouseleave", function(){ hovered = null; place("aed-hover", null); });
 
-    var editing = null, original = null;
+    var editing = null, original = null, rich = false, cancelled = false;
+
+    // ---- rich text: HTML back to the markdown-lite the document stores ----
+    function toMd(node){
+      var out = "";
+      node.childNodes.forEach(function(c){
+        if (c.nodeType === 3) { out += c.nodeValue.replace(/\\u00a0/g, " "); return; }
+        if (c.nodeType !== 1) return;
+        var t = c.tagName, inner = toMd(c);
+        if (t === "BR") out += "\\n";
+        else if (t === "STRONG" || t === "B") out += inner.trim() ? "**" + inner + "**" : inner;
+        else if (t === "EM" || t === "I") out += inner.trim() ? "*" + inner + "*" : inner;
+        else if (t === "A") { var h = c.getAttribute("href") || ""; out += h && h !== "#" ? "[" + inner + "](" + h + ")" : inner; }
+        else if (t === "UL" || t === "OL") out += (out && !/\\n\\n$/.test(out) ? "\\n\\n" : "") + inner + "\\n";
+        else if (t === "LI") out += "- " + inner.trim() + "\\n";
+        else if (t === "P") out += (out && !/\\n\\n$/.test(out) ? "\\n\\n" : "") + inner + "\\n\\n";
+        else if (t === "DIV") out += (out && !/\\n$/.test(out) ? "\\n" : "") + inner;
+        else out += inner;
+      });
+      return out;
+    }
+
+    // ---- format toolbar: bold, italic, link (rich text only) ----
+    var fmt = null, savedRange = null;
+    function linkAt(){
+      var s = getSelection(); if (!s.rangeCount || !editing) return null;
+      var n = s.anchorNode; n = n && n.nodeType === 3 ? n.parentNode : n;
+      var a = n && n.closest ? n.closest("a") : null;
+      return a && editing.contains(a) ? a : null;
+    }
+    function hideFmt(){ if (fmt) { fmt.remove(); fmt = null; } }
+    function placeFmt(rect){
+      var w = fmt.offsetWidth;
+      var left = Math.min(Math.max(8, rect.left + scrollX + rect.width / 2 - w / 2), document.documentElement.clientWidth - w - 8);
+      var top = rect.top + scrollY - fmt.offsetHeight - 8;
+      if (top < scrollY + 4) top = rect.bottom + scrollY + 8;
+      fmt.style.left = left + "px"; fmt.style.top = top + "px";
+    }
+    function btn(html, cls, title, fn){
+      var b = document.createElement("button"); b.type = "button"; b.className = cls; b.title = title; b.innerHTML = html;
+      b.addEventListener("mousedown", function(e){ e.preventDefault(); });
+      b.addEventListener("click", function(e){ e.preventDefault(); e.stopPropagation(); fn(); });
+      fmt.appendChild(b); return b;
+    }
+    var LINK_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>';
+    function showFmt(){
+      // While the link box is open, focus sits in its input: leave the toolbar alone.
+      if (fmt && fmt.getAttribute("data-mode") === "link" && fmt.contains(document.activeElement)) return;
+      if (!editing || !rich) { hideFmt(); return; }
+      var s = getSelection(); if (!s.rangeCount) { hideFmt(); return; }
+      var r = s.getRangeAt(0);
+      if (!editing.contains(r.commonAncestorContainer)) { hideFmt(); return; }
+      var a = linkAt();
+      if (r.collapsed && !a) { hideFmt(); return; }
+      hideFmt();
+      fmt = document.createElement("div"); fmt.id = "aed-fmt"; fmt.setAttribute("data-mode", "tools");
+      btn("B", "b" + (document.queryCommandState("bold") ? " on" : ""), "Bold (Ctrl/⌘ B)", function(){ document.execCommand("bold"); showFmt(); });
+      btn("I", "i" + (document.queryCommandState("italic") ? " on" : ""), "Italic (Ctrl/⌘ I)", function(){ document.execCommand("italic"); showFmt(); });
+      var sep = document.createElement("span"); sep.className = "sep"; fmt.appendChild(sep);
+      btn(LINK_SVG + (a ? "Edit link" : "Link"), a ? "on" : "", "Link (Ctrl/⌘ K)", openLinkInput);
+      document.body.appendChild(fmt);
+      var rect = r.collapsed && a ? a.getBoundingClientRect() : r.getBoundingClientRect();
+      placeFmt(rect);
+    }
+    function openLinkInput(){
+      if (!editing) return;
+      var s = getSelection(); if (!s.rangeCount) return;
+      var a = linkAt();
+      if (a && s.getRangeAt(0).collapsed) { var rr = document.createRange(); rr.selectNodeContents(a); s.removeAllRanges(); s.addRange(rr); }
+      savedRange = s.getRangeAt(0).cloneRange();
+      var rect = savedRange.getBoundingClientRect();
+      hideFmt();
+      fmt = document.createElement("div"); fmt.id = "aed-fmt"; fmt.setAttribute("data-mode", "link");
+      var input = document.createElement("input"); input.placeholder = "Paste or type a link"; input.spellcheck = false;
+      input.value = a ? a.getAttribute("href") || "" : "";
+      fmt.appendChild(input);
+      btn("Apply", "apply", "Apply link", function(){ applyLink(input.value); });
+      if (a) btn("Remove", "danger", "Remove link", function(){ applyLink(""); });
+      input.addEventListener("keydown", function(e){
+        e.stopPropagation();
+        if (e.key === "Enter") { e.preventDefault(); applyLink(input.value); }
+        if (e.key === "Escape") { e.preventDefault(); restoreSel(); hideFmt(); showFmt(); }
+      });
+      document.body.appendChild(fmt);
+      placeFmt(rect);
+      input.focus();
+    }
+    function restoreSel(){
+      if (!editing) return;
+      editing.focus();
+      if (savedRange) { var s = getSelection(); s.removeAllRanges(); s.addRange(savedRange); }
+    }
+    function applyLink(url){
+      url = (url || "").trim();
+      if (url && !/^(https?:|mailto:|tel:|#|\\{\\{)/i.test(url)) url = /^[^\\s@]+@[^\\s@]+\\.[a-z]{2,}$/i.test(url) ? "mailto:" + url : "https://" + url;
+      restoreSel();
+      if (url) document.execCommand("createLink", false, url); else document.execCommand("unlink");
+      hideFmt();
+      savedRange = null;
+      showFmt();
+    }
+    document.addEventListener("selectionchange", function(){ if (editing && rich) showFmt(); });
     function startEdit(el){
       if (editing === el) return;
       if (editing) editing.blur();
       editing = el;
       original = el.getAttribute("data-aed-raw");
-      if (original !== null) { el.textContent = original; } else { original = el.textContent; }
+      // Rich text (paragraphs, lists, links) stays formatted while editing; plain fields edit as text.
+      rich = original !== null;
+      if (!rich) original = el.textContent;
       el.setAttribute("contenteditable", "true");
       el.focus();
       var range = document.createRange(); range.selectNodeContents(el); range.collapse(false);
@@ -167,6 +280,7 @@ export function previewInjection(labels: Record<string, string>, selectedId: str
 
     document.addEventListener("click", function(e){
       if (pop && pop.contains(e.target)) return;
+      if (fmt && fmt.contains(e.target)) return;
       var a = e.target.closest("a"); if (a) e.preventDefault();
       var id = idOf(e.target);
       if (id && id !== selected) { selected = id; place("aed-sel", id); place("aed-hover", null); post({aed:"select", id:id}); }
@@ -202,8 +316,14 @@ export function previewInjection(labels: Record<string, string>, selectedId: str
         return;
       }
       var multiline = editing.tagName === "DIV";
-      if (e.key === "Escape") { editing.textContent = original; editing.blur(); e.preventDefault(); }
-      else if (e.key === "Enter" && (!multiline || e.metaKey || e.ctrlKey)) { editing.blur(); e.preventDefault(); }
+      var m = e.metaKey || e.ctrlKey, key = e.key.toLowerCase();
+      if (rich && m && key === "b") { e.preventDefault(); document.execCommand("bold"); showFmt(); return; }
+      if (rich && m && key === "i") { e.preventDefault(); document.execCommand("italic"); showFmt(); return; }
+      if (rich && m && key === "k") { e.preventDefault(); openLinkInput(); return; }
+      if (e.key === "Escape") { cancelled = true; editing.blur(); e.preventDefault(); }
+      else if (e.key === "Enter" && (!multiline || m)) { editing.blur(); e.preventDefault(); }
+      // In rich text, Enter is a line break; two make a new paragraph.
+      else if (e.key === "Enter" && rich) { e.preventDefault(); document.execCommand("insertLineBreak"); }
     });
     document.addEventListener("paste", function(e){
       if (!editing) return;
@@ -214,13 +334,23 @@ export function previewInjection(labels: Record<string, string>, selectedId: str
     document.addEventListener("focusout", function(e){
       var el = e.target;
       if (!el.classList || !el.classList.contains("aed-edit")) return;
+      // Moving into the link box keeps the edit open.
+      if (fmt && e.relatedTarget && fmt.contains(e.relatedTarget)) return;
+      hideFmt();
       el.removeAttribute("contenteditable");
-      var value = el.innerText.replace(/\\u00a0/g, " ");
+      var wasRich = rich;
+      editing = null; rich = false;
+      if (cancelled) {
+        cancelled = false;
+        if (wasRich) post({aed:"rerender"}); else el.textContent = original;
+        return;
+      }
+      var value = wasRich ? toMd(el) : el.innerText;
+      value = value.replace(/\\u00a0/g, " ");
       if (el.tagName !== "DIV") value = value.replace(/\\n/g, " ").trim();
-      else value = value.replace(/\\n{3,}/g, "\\n\\n").trim();
-      editing = null;
+      else value = value.replace(/[ \\t]+\\n/g, "\\n").replace(/\\n{3,}/g, "\\n\\n").trim();
       if (value !== original) post({aed:"edit", path: el.getAttribute("data-aed-path"), value: value});
-      else if (el.hasAttribute("data-aed-raw")) post({aed:"rerender"});
+      else if (wasRich) post({aed:"rerender"});
     });
     window.addEventListener("message", function(e){
       var d = e.data || {};

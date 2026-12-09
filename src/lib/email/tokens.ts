@@ -92,7 +92,8 @@ export interface Tokens {
   style: StyleDecor;
   /** Monospace stack (Tech style labels). */
   monoFont: string;
-  palette: (bg: SectionBackground) => Palette;
+  /** Colours for a section background; `custom` (a hex) overrides the preset colour. */
+  palette: (bg: SectionBackground, custom?: string | null) => Palette;
 }
 
 export type EyebrowStyle = "text" | "pill" | "bar" | "mono" | "rule" | "plain";
@@ -191,11 +192,11 @@ export function makeTokens(doc: EmailDoc, brand: Brand, opts: TokenOptions = {})
   const tintBg = dark ? mix(secondary, surface, 0.82) : mix(secondary, white, 0.9);
   const darkBand = dark ? mix(surface, "#000000", 0.45) : mix(darkInk, "#000000", 0.15);
 
-  const palette = (bgKey: SectionBackground): Palette => {
-    const bg = { surface, tint: tintBg, primary, dark: darkBand, canvas }[bgKey];
+  const palette = (bgKey: SectionBackground, custom?: string | null): Palette => {
+    const bg = custom ?? { surface, tint: tintBg, primary, dark: darkBand, canvas }[bgKey];
     const fg = readableOn(bg, lightInk, darkInk);
     if (fg === lightInk && isDark(bg)) {
-      const onPrimary = bgKey === "primary";
+      const onPrimary = bgKey === "primary" && !custom;
       const buttonBg = onPrimary ? lightInk : contrastRatio(primary, bg) >= 2.2 ? primary : accent;
       return {
         bg,
@@ -217,8 +218,9 @@ export function makeTokens(doc: EmailDoc, brand: Brand, opts: TokenOptions = {})
     }
     // On a light primary band (e.g. a pale dark-mode primary) a primary button would vanish:
     // use the text colour for the button and links there instead.
-    const onPrimary = bgKey === "primary";
-    const buttonBg = onPrimary ? fg : primary;
+    const onPrimary = bgKey === "primary" && !custom;
+    // On a custom colour the primary button may vanish: fall back to the text colour.
+    const buttonBg = onPrimary || (custom && contrastRatio(primary, bg) < 2.2) ? fg : primary;
     return {
       bg,
       heading: fg,

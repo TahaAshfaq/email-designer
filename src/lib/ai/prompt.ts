@@ -16,6 +16,8 @@ Return one EmailDoc JSON object: theme, sections.
 Every section has: id (short unique slug, e.g. "hero-1"), type, variant, background, padding, align.
 - background: "surface" (white card), "tint" (soft brand tint), "primary" (solid brand color, white text), "dark" (near-black, white text), "canvas" (sits outside the card, on the page background; use for header and footer in card layout).
 - padding: "compact" | "normal" | "spacious". align: "left" | "center".
+- bgColor: null, or a hex that overrides background with any colour (text colours adapt). Use sparingly; normally null.
+- bgImage: null, or an image URL as the section's background (only URLs the user attached or already in the email). With it set bgColor to "#000000" (light text) or "#FFFFFF" (dark text) and bgDim 0.3–0.6 so text stays readable; otherwise bgDim null. Keep existing bgImage/bgColor/bgDim unless asked to change them.
 
 Types and variants:
 - header {links[]}: "logo-center" | "logo-left" | "logo-left-links" (up to 3 short nav links). The brand name or logo is drawn automatically.
@@ -137,6 +139,7 @@ How to use attachments:
 - Use each URL exactly as given. Never invent image URLs.
 - Put images where the instruction (or the selected section) calls for them: hero imageUrl (switch a "centered"/"left" hero to "image-top", "image-bottom" or "split" so the image shows), image section url, products items imageUrl, quote/signature avatarUrl for a headshot.
 - If the selected section has no image field (text, features, cta, stats…), add an "image" section right after it (variant "rounded", or "full" for wide photos) unless the instruction says otherwise.
+- If the user asks for it as a background ("use as background", "behind the text"), set the section's bgImage to the URL (with bgColor and bgDim as described above) instead.
 - Email apps can't play video. For a VIDEO, add or update an "image" section with url = the poster URL, link = the video URL, and a short caption like "▶ Watch: <title>". If it goes in a hero, use the poster as imageUrl and point the hero button or secondaryLink to the video ("Watch the video").
 - Write specific alt text from what you see in the image. Let the image content inform copy (product names, colours, the mood) when the instruction asks for it.
 - Several images for products → one products item each.

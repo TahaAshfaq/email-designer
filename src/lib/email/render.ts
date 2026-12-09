@@ -46,6 +46,12 @@ function safeUrl(u: string | null | undefined): string {
   return "#";
 }
 
+function rgba(hex: string, a: number): string {
+  const h = hex.replace("#", "");
+  const n = parseInt(h.length === 3 ? h.split("").map((c) => c + c).join("") : h, 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a.toFixed(2)})`;
+}
+
 function inline(s: string, linkColor: string): string {
   return esc(s)
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
@@ -573,7 +579,7 @@ export function renderMjml(doc: EmailDoc, brand: Brand, opts: RenderOptions = {}
   // Render each section into rows, then into mj-sections with padding + card corners.
   const blocks = doc.sections.map((s) => {
     const bgKey = card ? s.background : s.background === "canvas" ? "surface" : s.background;
-    const p = t.palette(bgKey);
+    const p = t.palette(bgKey, s.bgColor);
     const rows = (RENDERERS[s.type] as R<typeof s.type>)(s as never, ctx, p);
     return { s, p, rows, inCard: card && s.background !== "canvas" };
   });
@@ -601,6 +607,13 @@ export function renderMjml(doc: EmailDoc, brand: Brand, opts: RenderOptions = {}
       );
     }
 
+    // A background image spans the whole section: its rows sit in one wrapper that carries the image.
+    const img = b.s.bgImage;
+    // The overlay is each row's translucent background colour over the image (clients without rgba just show the image).
+    const dim = img ? (b.s.bgDim ?? 0) : 0;
+    const rowsOut: string[] = [];
+    let wrapRadius = "";
+
     b.rows.forEach((row, ri) => {
       const first = ri === 0;
       const last = ri === b.rows.length - 1;
@@ -613,10 +626,19 @@ export function renderMjml(doc: EmailDoc, brand: Brand, opts: RenderOptions = {}
         ? ` border-left="${frame}" border-right="${frame}"${groupStart && first ? ` border-top="${frame}"` : ""}${groupEnd && last ? ` border-bottom="${frame}"` : ""}`
         : "";
       const classes = [`aed-row`, row.padX === 0 ? "aed-flush" : "", ctx.editable ? `aed-sec aed-sec-${b.s.id}` : "", first ? "aed-first" : ""].filter(Boolean).join(" ");
-      out.push(
-        `<mj-section background-color="${b.p.bg}" padding="${top}px ${x}px ${bottom}px"${radius ? ` border-radius="${radius}"` : ""}${borders} text-align="${b.s.align}" css-class="${classes}">${row.body}</mj-section>`,
+      if (img) {
+        if (first && radius) wrapRadius = groupEnd && b.rows.length === 1 ? radius : groupStart ? `${R}px ${R}px 0 0` : "";
+        if (last && groupEnd && R && b.inCard) wrapRadius = groupStart ? `${R}px` : `0 0 ${R}px ${R}px`;
+      }
+      rowsOut.push(
+        `<mj-section${img ? (dim ? ` background-color="${rgba(b.p.bg, dim)}"` : "") : ` background-color="${b.p.bg}"`} padding="${top}px ${x}px ${bottom}px"${!img && radius ? ` border-radius="${radius}"` : ""}${borders} text-align="${b.s.align}" css-class="${classes}">${row.body}</mj-section>`,
       );
     });
+    if (img) {
+      out.push(
+        `<mj-wrapper background-url="${attr(img)}" background-size="cover" background-position="center center" background-repeat="no-repeat" background-color="${b.p.bg}" padding="0"${wrapRadius ? ` border-radius="${wrapRadius}"` : ""} css-class="aed-bgimg">${rowsOut.join("")}</mj-wrapper>`,
+      );
+    } else out.push(...rowsOut);
   });
 
   if (card) out.push(`<mj-section background-color="${t.canvas}" padding="12px 0"><mj-column><mj-spacer height="12px" /></mj-column></mj-section>`);

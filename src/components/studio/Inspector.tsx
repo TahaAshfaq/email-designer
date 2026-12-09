@@ -2,11 +2,13 @@
 
 import { STYLES } from "@/lib/email/styles";
 import {
-  AlignCenter, AlignLeft, ArrowUp, Check, ChevronDown, Plus, Trash2,
+  AlignCenter, AlignLeft, ArrowDown, ArrowUp, Check, ChevronDown, Copy, ImagePlus, Loader2, Plus, Trash2,
 } from "lucide-react";
-import { useState } from "react";
+import { ReactNode, useRef, useState } from "react";
+import { uploadBackground } from "@/lib/editor/attachments";
+import { sectionName } from "@/lib/editor/ops";
 import { Brand, EmailDoc, Link, SECTION_VARIANTS, Section, SectionBackground, Theme } from "@/lib/email/schema";
-import { makeTokens } from "@/lib/email/tokens";
+import { contrastRatio, makeTokens } from "@/lib/email/tokens";
 import { FontPicker } from "../FontPicker";
 import { Button, Field, IconButton, Segmented, cx } from "../ui";
 
@@ -158,7 +160,7 @@ function ListManager({ label, itemName, items, title, onChange, make }: {
 }) {
   return (
     <div>
-      <div className="mb-1.5 text-[12px] font-medium text-zinc-600">{label}</div>
+      {label && <div className="mb-1.5 text-[12px] font-medium text-zinc-600">{label}</div>}
       <div className="space-y-1">
         {items.map((it, i) => (
           <div key={i} className="group flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2 py-1.5">
@@ -180,13 +182,172 @@ function ListManager({ label, itemName, items, title, onChange, make }: {
   );
 }
 
-export function SectionInspector({ section, doc, brand, dark, onPatch }: {
+// ---------- layout thumbnails ----------
+
+const DK = "#52525B", LT = "#D4D4D8", IM = "#C4C4CC";
+function Bar({ w, h = 3, c = LT, r = 1 }: { w: string; h?: number; c?: string; r?: number }) {
+  return <div style={{ width: w, height: h, background: c, borderRadius: r, flexShrink: 0 }} />;
+}
+function Img({ w = "100%", h = 14, r = 2 }: { w?: string; h?: number; r?: number }) {
+  return <div style={{ width: w, height: h, background: IM, borderRadius: r, flexShrink: 0 }} />;
+}
+const Dot = ({ s = 5, c = LT }: { s?: number; c?: string }) => <div style={{ width: s, height: s, borderRadius: s, background: c, flexShrink: 0 }} />;
+const col = (items: "start" | "center", children: ReactNode, gap = 2) => (
+  <div className={cx("flex w-full flex-col", items === "center" ? "items-center" : "items-start")} style={{ gap }}>{children}</div>
+);
+
+/** A tiny diagram of each section layout, so layouts are picked by look rather than by name. */
+function VariantThumb({ type, variant, brand }: { type: Section["type"]; variant: string; brand: string }) {
+  const B = <Bar w="24%" h={4} c={brand} r={2} />;
+  const k = `${type}:${variant}`;
+  const body = (() => {
+    switch (k) {
+      case "hero:centered": return col("center", <><Bar w="62%" h={4} c={DK} /><Bar w="44%" />{B}</>);
+      case "hero:left": return col("start", <><Bar w="62%" h={4} c={DK} /><Bar w="44%" />{B}</>);
+      case "hero:image-top": return col("start", <><Img h={13} /><Bar w="55%" h={3} c={DK} /></>);
+      case "hero:image-bottom": return col("start", <><Bar w="55%" h={3} c={DK} /><Bar w="35%" /><Img h={11} /></>);
+      case "hero:split": return <div className="flex w-full items-center gap-1.5">{col("start", <><Bar w="85%" h={4} c={DK} /><Bar w="60%" /><Bar w="40%" h={4} c={brand} r={2} /></>)}<Img w="46%" h={22} /></div>;
+      case "header:logo-center": return col("center", <Bar w="32%" h={4} c={DK} />);
+      case "header:logo-left": return col("start", <Bar w="32%" h={4} c={DK} />);
+      case "header:logo-left-links": return <div className="flex w-full items-center justify-between"><Bar w="30%" h={4} c={DK} /><div className="flex gap-1"><Bar w="12px" /><Bar w="12px" /><Bar w="12px" /></div></div>;
+      case "text:default": return col("start", <><Bar w="40%" h={3} c={DK} /><Bar w="92%" /><Bar w="84%" /><Bar w="60%" /></>);
+      case "text:lead": return col("start", <><Bar w="92%" h={4} c={DK} /><Bar w="70%" h={4} c={DK} /></>);
+      case "text:callout": return <div className="w-full rounded-[2px] bg-zinc-200/70 py-1 pl-1.5" style={{ borderLeft: `2px solid ${brand}` }}>{col("start", <><Bar w="40%" c={DK} /><Bar w="85%" /><Bar w="65%" /></>)}</div>;
+      case "features:grid-2": case "features:grid-3": {
+        const n = variant === "grid-2" ? 2 : 3;
+        return <div className="flex w-full gap-1.5">{Array.from({ length: n }, (_, i) => <div key={i} className="flex-1">{col("start", <><Dot s={6} /><Bar w="80%" c={DK} /><Bar w="95%" /></>)}</div>)}</div>;
+      }
+      case "features:list": return col("start", [0, 1, 2].map((i) => <div key={i} className="flex w-full items-center gap-1"><Dot s={5} /><Bar w="70%" /></div>));
+      case "features:numbered": return col("start", [1, 2, 3].map((i) => <div key={i} className="flex w-full items-center gap-1"><Dot s={5} c={brand} /><Bar w="70%" /></div>));
+      case "cta:banner": return <div className="flex h-full w-full flex-col items-center justify-center gap-[3px] rounded-[2px] bg-zinc-700 py-1"><Bar w="50%" h={3} c="#fff" />{B}</div>;
+      case "cta:card": return <div className="flex w-full flex-col items-center gap-[3px] rounded-[3px] bg-zinc-200/80 py-1"><Bar w="50%" h={3} c={DK} />{B}</div>;
+      case "cta:minimal": return col("center", <><Bar w="50%" h={3} c={DK} />{B}</>);
+      case "image:full": return <Img h={24} r={0} />;
+      case "image:inset": return <Img w="82%" h={22} r={0} />;
+      case "image:rounded": return <Img w="82%" h={22} r={5} />;
+      case "stats:row": return <div className="flex w-full justify-between">{[0, 1, 2].map((i) => <div key={i} className="flex w-[28%] flex-col gap-[2px]"><Bar w="80%" h={5} c={brand} /><Bar w="60%" /></div>)}</div>;
+      case "stats:cards": return <div className="flex w-full gap-1">{[0, 1, 2].map((i) => <div key={i} className="flex flex-1 flex-col gap-[2px] rounded-[2px] bg-zinc-200/80 p-1"><Bar w="70%" h={4} c={DK} /><Bar w="55%" /></div>)}</div>;
+      case "quote:classic": return col("start", <><span className="h-2 text-[11px] leading-[10px] text-zinc-400">“</span><Bar w="88%" c={DK} /><Bar w="60%" c={DK} /></>);
+      case "quote:large": return col("center", <><span className="h-2 text-[11px] leading-[10px] text-zinc-400">“</span><Bar w="80%" h={4} c={DK} /><Bar w="55%" h={4} c={DK} /></>);
+      case "quote:card": return <div className="w-full rounded-[3px] bg-zinc-200/80 p-1">{col("start", <><Bar w="85%" c={DK} /><Bar w="55%" c={DK} /><Dot s={5} /></>)}</div>;
+      case "products:grid-2": return <div className="flex w-full gap-1.5">{[0, 1].map((i) => <div key={i} className="flex-1">{col("start", <><Img h={12} /><Bar w="70%" c={DK} /></>)}</div>)}</div>;
+      case "products:list": return col("start", [0, 1].map((i) => <div key={i} className="flex w-full items-center gap-1"><Img w="26%" h={9} /><Bar w="50%" c={DK} /></div>));
+      case "event:ticket": return <div className="w-full rounded-[3px] border border-zinc-300 p-1">{col("start", <><Bar w="55%" c={DK} /><Bar w="40%" /><Bar w="45%" /></>)}</div>;
+      case "event:simple": return col("start", <><Bar w="55%" c={DK} /><Bar w="40%" /><Bar w="45%" /></>);
+      case "divider:line": return <div className="h-px w-full bg-zinc-400" />;
+      case "divider:space": return <div className="flex h-full flex-col items-center justify-between py-0.5"><Bar w="8px" h={1} c={DK} /><span className="text-[7px] text-zinc-400">space</span><Bar w="8px" h={1} c={DK} /></div>;
+      case "divider:dots": return <div className="flex gap-1.5"><Dot s={3} c={DK} /><Dot s={3} c={DK} /><Dot s={3} c={DK} /></div>;
+      case "signature:simple": return col("start", <><Bar w="40%" /><Bar w="45%" h={3} c={DK} /><Bar w="35%" /></>);
+      case "signature:card": return <div className="flex w-full items-center gap-1"><Dot s={11} c={brand} />{col("start", <><Bar w="55%" h={3} c={DK} /><Bar w="40%" /></>)}</div>;
+      case "footer:simple": return col("start", <><Bar w="35%" c={DK} /><Bar w="60%" /><Bar w="45%" /></>);
+      case "footer:centered": return col("center", <><Bar w="35%" c={DK} /><Bar w="60%" /><Bar w="45%" /></>);
+      default: return col("start", <><Bar w="60%" c={DK} /><Bar w="80%" /></>);
+    }
+  })();
+  return <div className="flex h-[40px] w-full items-center justify-center overflow-hidden rounded-md bg-white px-2 py-1.5">{body}</div>;
+}
+
+// ---------- section inspector ----------
+
+/** A titled group in the section panel. */
+function Group({ title, right, children }: { title: string; right?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="border-b border-zinc-100 px-4 py-4 last:border-b-0">
+      <div className="mb-2.5 flex items-center justify-between">
+        <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-400">{title}</h3>
+        {right}
+      </div>
+      {children}
+    </section>
+  );
+}
+const Row = ({ label, children }: { label: string; children: ReactNode }) => (
+  <div className="flex items-center justify-between gap-3">
+    <span className="text-[12.5px] text-zinc-600">{label}</span>
+    {children}
+  </div>
+);
+
+/** Background image (or a still from a video): add, replace, remove, and the overlay that keeps text readable. */
+function BackgroundMedia({ section, onPatch }: { section: Section; onPatch: (p: Record<string, unknown>) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [drag, setDrag] = useState(false);
+  const pick = async (f: File | undefined) => {
+    if (!f) return;
+    setBusy(true); setErr(null); setNote(null);
+    try {
+      const r = await uploadBackground(f);
+      onPatch({ bgImage: r.url, bgColor: r.bgColor, bgDim: r.bgDim });
+      if (r.fromVideo) setNote("Email apps can't play background video, so a still frame from it is used.");
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const dim = section.bgDim ?? 0;
+  const tone = section.bgColor && contrastRatio(section.bgColor, "#000000") < 8 ? "dark" : "light";
+  return (
+    <div className="space-y-2.5">
+      <input ref={input} type="file" hidden accept="image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm,video/quicktime"
+        onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
+      {section.bgImage ? (
+        <div className="group relative h-20 overflow-hidden rounded-lg ring-1 ring-zinc-200">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={section.bgImage} alt="" className="h-full w-full object-cover" />
+          <div className="absolute inset-0" style={{ background: section.bgColor ?? "#000", opacity: dim }} />
+          <span className={cx("absolute left-2.5 top-2 text-[12px] font-semibold", tone === "dark" ? "text-white" : "text-zinc-900")}>Aa</span>
+          <div className="absolute bottom-1.5 right-1.5 flex gap-1">
+            <button type="button" onClick={() => input.current?.click()} className="rounded-md bg-white/90 px-2 py-1 text-[11px] font-medium text-zinc-700 shadow-sm hover:bg-white">{busy ? "Uploading…" : "Replace"}</button>
+            <button type="button" onClick={() => onPatch({ bgImage: null, bgDim: null, bgColor: null })} className="rounded-md bg-white/90 px-2 py-1 text-[11px] font-medium text-zinc-700 shadow-sm hover:bg-white">Remove</button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" onClick={() => input.current?.click()} disabled={busy}
+          onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
+          onDrop={(e) => { e.preventDefault(); setDrag(false); pick(e.dataTransfer.files[0]); }}
+          className={cx("flex w-full items-center justify-center gap-2 rounded-lg border border-dashed py-3 text-[12px] font-medium transition",
+            drag ? "border-brand-400 bg-brand-50 text-brand-700" : "border-zinc-300 text-zinc-500 hover:border-zinc-400 hover:bg-zinc-50 hover:text-zinc-700")}>
+          {busy ? <Loader2 size={14} className="animate-spin" /> : <ImagePlus size={14} />}
+          {busy ? "Uploading…" : "Add image or video"}
+        </button>
+      )}
+      {section.bgImage && (
+        <>
+          <Row label="Text on image">
+            <div className="w-[120px]">
+              <Segmented size="sm" value={tone} onChange={(v) => onPatch({ bgColor: v === "dark" ? "#000000" : "#FFFFFF" })}
+                options={[{ value: "dark", label: "Light" }, { value: "light", label: "Dark" }]} />
+            </div>
+          </Row>
+          <Row label="Overlay">
+            <div className="flex w-[120px] items-center gap-2">
+              <input type="range" min={0} max={80} step={5} value={Math.round(dim * 100)} aria-label="Overlay strength"
+                onChange={(e) => onPatch({ bgDim: Number(e.target.value) / 100 })} className="h-1 w-0 min-w-0 flex-1 accent-brand-600" />
+              <span className="w-7 text-right text-[11px] tabular-nums text-zinc-400">{Math.round(dim * 100)}%</span>
+            </div>
+          </Row>
+        </>
+      )}
+      {note && <p className="text-[11px] leading-relaxed text-zinc-500">{note}</p>}
+      {err && <p className="text-[11px] text-red-600">{err}</p>}
+    </div>
+  );
+}
+
+export function SectionInspector({ section, doc, brand, dark, onPatch, onMove, onDuplicate, onDelete }: {
   section: Section;
   doc: EmailDoc;
   brand: Brand;
   /** Show swatches in the brand's dark mode colours (matches the dark preview). */
   dark: boolean;
   onPatch: (patch: Record<string, unknown>) => void;
+  onMove: (dir: -1 | 1) => void;
+  onDuplicate: () => void;
+  onDelete: () => void;
 }) {
   const tokens = makeTokens(doc, brand, { dark });
   const r = section as unknown as Record<string, unknown>;
@@ -195,79 +356,127 @@ export function SectionInspector({ section, doc, brand, dark, onPatch }: {
   const toggles = fields.filter((f) => "opt" in f && f.opt && f.kind !== "image");
   const lists = fields.filter((f) => f.kind === "items" || f.kind === "links");
   const site = brand.website ?? "https://";
+  const index = doc.sections.findIndex((s) => s.id === section.id);
+  const name = sectionName(doc, section.id) ?? "Section";
+  const variants = SECTION_VARIANTS[section.type];
+  const custom = !section.bgImage && section.bgColor;
+  const card = doc.theme.layout === "card";
 
   const turnOn = (f: F) =>
     f.kind === "link" ? { label: f.k === "button" ? "Get started" : "Learn more", url: site } : (STARTER_TEXT[f.k] ?? f.label);
 
   return (
     <div className="rise flex h-full flex-col">
-      <div className="scrollbar-thin flex-1 space-y-5 overflow-y-auto px-4 py-4">
-        {SECTION_VARIANTS[section.type].length > 1 && (
-          <Field label="Layout">
-            <div className="grid grid-cols-2 gap-1.5">
-              {SECTION_VARIANTS[section.type].map((v) => (
-                <button key={v} onClick={() => onPatch({ variant: v })}
-                  className={cx("rounded-lg border px-2 py-1.5 text-[12.5px] font-medium transition",
-                    section.variant === v ? "border-brand-500 bg-brand-50 text-brand-700 ring-1 ring-brand-500" : "border-zinc-200 text-zinc-600 hover:border-zinc-300 hover:text-zinc-900")}>
-                  {human(v)}
-                </button>
-              ))}
-            </div>
-          </Field>
+      {/* Header: which section, and its actions */}
+      <div className="flex items-center gap-2 border-b border-zinc-200/80 py-2.5 pl-4 pr-2">
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[13px] font-semibold text-zinc-900" data-testid="inspector-title">{name}</div>
+          <div className="text-[11px] text-zinc-400">Section {index + 1} of {doc.sections.length}</div>
+        </div>
+        <IconButton label="Move up" disabled={index <= 0} onClick={() => onMove(-1)}><ArrowUp size={14} /></IconButton>
+        <IconButton label="Move down" disabled={index >= doc.sections.length - 1} onClick={() => onMove(1)}><ArrowDown size={14} /></IconButton>
+        <IconButton label="Duplicate" onClick={onDuplicate}><Copy size={14} /></IconButton>
+        <IconButton label="Delete section" onClick={onDelete} className="hover:!bg-red-50 hover:!text-red-600"><Trash2 size={14} /></IconButton>
+      </div>
+
+      <div className="scrollbar-thin flex-1 overflow-y-auto">
+        {(variants.length > 1 || alignMatters(section)) && (
+          <Group title="Layout">
+            {variants.length > 1 && (
+              <div className={cx("grid gap-1.5", variants.length >= 3 ? "grid-cols-3" : "grid-cols-2")}>
+                {variants.map((v) => {
+                  const on = section.variant === v;
+                  return (
+                    <button key={v} type="button" onClick={() => onPatch({ variant: v })} aria-pressed={on} title={human(v)}
+                      className={cx("rounded-lg p-1 text-left transition", on ? "bg-brand-50 ring-2 ring-brand-500" : "bg-zinc-50 ring-1 ring-zinc-200 hover:ring-zinc-300")}>
+                      <VariantThumb type={section.type} variant={v} brand={tokens.primary} />
+                      <div className={cx("truncate px-0.5 pt-1 text-[10.5px] font-medium", on ? "text-brand-700" : "text-zinc-500")}>{human(v)}</div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {alignMatters(section) && (
+              <div className={variants.length > 1 ? "mt-3" : ""}>
+                <Row label="Alignment">
+                  <div className="w-[84px]">
+                    <Segmented size="sm" value={section.align} onChange={(v) => onPatch({ align: v })}
+                      options={[{ value: "left", label: <AlignLeft size={13} />, title: "Left" }, { value: "center", label: <AlignCenter size={13} />, title: "Center" }]} />
+                  </div>
+                </Row>
+              </div>
+            )}
+          </Group>
         )}
-        <Field label="Background">
+
+        <Group title="Background">
           <div className="flex gap-1.5">
-            {BG_OPTIONS.map((b) => {
+            {BG_OPTIONS.filter((b) => card || b.key !== "canvas").map((b) => {
               const c = tokens.palette(b.key).bg;
-              const name = dark && b.key === "surface" ? "Card" : b.label;
+              const label = dark && b.key === "surface" ? "Card" : b.label;
+              const on = !section.bgColor && !section.bgImage && section.background === b.key;
               return (
-                <button key={b.key} title={name} onClick={() => onPatch({ background: b.key })} className="group flex flex-1 flex-col items-center gap-1">
-                  <span className={cx("h-7 w-full rounded-md border transition", section.background === b.key ? "border-brand-500 ring-2 ring-brand-500/30" : "border-zinc-200 group-hover:border-zinc-300")} style={{ background: c }} />
-                  <span className={cx("text-[10.5px]", section.background === b.key ? "font-semibold text-zinc-800" : "text-zinc-400")}>{name}</span>
+                <button key={b.key} type="button" title={label} aria-pressed={on} onClick={() => onPatch({ background: b.key, bgColor: null, bgImage: null, bgDim: null })} className="group flex flex-1 flex-col items-center gap-1">
+                  <span className={cx("h-7 w-full rounded-md border transition", on ? "border-brand-500 ring-2 ring-brand-500/30" : "border-zinc-200 group-hover:border-zinc-300")} style={{ background: c }} />
+                  <span className={cx("text-[10.5px]", on ? "font-semibold text-zinc-800" : "text-zinc-400")}>{label}</span>
                 </button>
               );
             })}
+            {/* Any colour */}
+            <label title="Custom color" className="group flex flex-1 cursor-pointer flex-col items-center gap-1">
+              <span className={cx("relative h-7 w-full overflow-hidden rounded-md border transition", custom ? "border-brand-500 ring-2 ring-brand-500/30" : "border-zinc-200 group-hover:border-zinc-300")}
+                style={{ background: custom ? section.bgColor! : "conic-gradient(from 180deg, #f87171, #fbbf24, #34d399, #60a5fa, #a78bfa, #f472b6, #f87171)" }}>
+                <input type="color" aria-label="Custom background color" value={section.bgColor ?? "#ffffff"} className="absolute inset-0 cursor-pointer opacity-0"
+                  onChange={(e) => onPatch({ bgColor: e.target.value, bgImage: null, bgDim: null })} />
+              </span>
+              <span className={cx("text-[10.5px]", custom ? "font-semibold text-zinc-800" : "text-zinc-400")}>Custom</span>
+            </label>
           </div>
-        </Field>
-        <div className={cx("grid gap-2", alignMatters(section) ? "grid-cols-[1fr_auto]" : "grid-cols-1")}>
-          <Field label="Spacing">
-            <Segmented size="sm" value={section.padding} onChange={(v) => onPatch({ padding: v })}
-              options={[{ value: "compact", label: "S" }, { value: "normal", label: "M" }, { value: "spacious", label: "L" }]} />
-          </Field>
-          {alignMatters(section) && (
-            <Field label="Align">
-              <div className="w-[76px]">
-                <Segmented size="sm" value={section.align} onChange={(v) => onPatch({ align: v })}
-                  options={[{ value: "left", label: <AlignLeft size={13} />, title: "Left" }, { value: "center", label: <AlignCenter size={13} />, title: "Center" }]} />
-              </div>
-            </Field>
-          )}
-        </div>
+          <div className="mt-3">
+            <BackgroundMedia section={section} onPatch={onPatch} />
+          </div>
+        </Group>
+
+        <Group title="Spacing">
+          <Row label="Padding">
+            <div className="w-[132px]">
+              <Segmented size="sm" value={section.padding} onChange={(v) => onPatch({ padding: v })}
+                options={[{ value: "compact", label: "S" }, { value: "normal", label: "M" }, { value: "spacious", label: "L" }]} />
+            </div>
+          </Row>
+        </Group>
 
         {toggles.length > 0 && (
-          <div>
-            <div className="mb-1 text-[12px] font-medium text-zinc-600">Show</div>
-            {toggles.map((f) => (
-              <Toggle key={f.k} label={f.label} on={r[f.k] !== null && r[f.k] !== undefined}
-                onChange={(on) => onPatch({ [f.k]: on ? turnOn(f) : null })} />
-            ))}
-          </div>
+          <Group title="Content">
+            <div className="-mx-1">
+              {toggles.map((f) => (
+                <Toggle key={f.k} label={f.label} on={r[f.k] !== null && r[f.k] !== undefined}
+                  onChange={(on) => onPatch({ [f.k]: on ? turnOn(f) : null })} />
+              ))}
+            </div>
+          </Group>
         )}
 
         {lists.map((f) => {
           const items = (r[f.k] as Record<string, unknown>[]) ?? [];
-          return f.kind === "items" ? (
-            <ListManager key={f.k} label={f.label} itemName={f.item} items={items}
-              title={(it) => String(it.title ?? it.value ?? "")} make={f.make} onChange={(v) => onPatch({ [f.k]: v })} />
-          ) : (
-            <ListManager key={f.k} label={f.label} itemName="link" items={items}
-              title={(it) => String(it.label ?? "")} make={() => link("Link")} onChange={(v) => onPatch({ [f.k]: v })} />
+          return (
+            <Group key={f.k} title={f.label}>
+              {f.kind === "items" ? (
+                <ListManager label="" itemName={f.item} items={items}
+                  title={(it) => String(it.title ?? it.value ?? "")} make={f.make} onChange={(v) => onPatch({ [f.k]: v })} />
+              ) : (
+                <ListManager label="" itemName="link" items={items}
+                  title={(it) => String(it.label ?? "")} make={() => link("Link")} onChange={(v) => onPatch({ [f.k]: v })} />
+              )}
+            </Group>
           );
         })}
 
-        <p className="rounded-lg bg-zinc-50 px-3 py-2.5 text-[11.5px] leading-relaxed text-zinc-500 ring-1 ring-zinc-100">
-          Edit text by clicking it in the email. Click a button, link or image there to change where it goes.
-        </p>
+        <div className="px-4 pb-4 pt-1">
+          <p className="rounded-lg bg-zinc-50 px-3 py-2.5 text-[11.5px] leading-relaxed text-zinc-500 ring-1 ring-zinc-100">
+            Click text in the email to edit it. Select words to make them <b className="font-semibold text-zinc-600">bold</b>, <i>italic</i> or a link.
+          </p>
+        </div>
       </div>
     </div>
   );

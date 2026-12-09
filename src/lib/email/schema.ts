@@ -22,6 +22,12 @@ const common = {
   background: SectionBackground,
   padding: SectionPadding,
   align: Align,
+  /** A custom background colour (hex) overriding `background`; text colours follow it. */
+  bgColor: nstr(),
+  /** A background image URL drawn over the colour (the colour shows where images are blocked). */
+  bgImage: nstr(),
+  /** Overlay over the background image, 0–0.9, in the background colour (keeps text readable). */
+  bgDim: z.number().nullable(),
 };
 
 export const HeaderSection = z.object({

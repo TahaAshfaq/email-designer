@@ -52,7 +52,7 @@ export const DEFAULT_BRAND: Brand = {
   address: "100 Market Street, San Francisco, CA",
 };
 
-const base = { background: "surface", padding: "normal", align: "left" } as const;
+const base = { background: "surface", padding: "normal", align: "left", bgColor: null, bgImage: null, bgDim: null } as const;
 
 /** A blank, sensible section of each type: used by "Add section" in the editor. */
 export function newSection<T extends SectionType>(type: T, brand: Brand): SectionOf<T> {
@@ -140,9 +140,12 @@ export function normalizeSection(raw: unknown, brand: Brand): Section | null {
   out.background = oneOf(raw.background, ["surface", "tint", "primary", "dark", "canvas"] as const, blank.background as "surface");
   out.padding = oneOf(raw.padding, ["compact", "normal", "spacious"] as const, blank.padding as "normal");
   out.align = oneOf(raw.align, ["left", "center"] as const, blank.align as "left");
+  out.bgColor = typeof raw.bgColor === "string" && isHex(raw.bgColor) ? raw.bgColor : null;
+  out.bgImage = typeof raw.bgImage === "string" && /^https:\/\//.test(raw.bgImage) ? raw.bgImage : null;
+  out.bgDim = typeof raw.bgDim === "number" && isFinite(raw.bgDim) ? Math.max(0, Math.min(0.9, raw.bgDim)) : null;
 
   for (const [k, def] of Object.entries(blank)) {
-    if (["id", "type", "variant", "background", "padding", "align"].includes(k)) continue;
+    if (["id", "type", "variant", "background", "padding", "align", "bgColor", "bgImage", "bgDim"].includes(k)) continue;
     const v = raw[k];
     if (k === "links") out[k] = links(v);
     else if (k === "button" || k === "secondaryLink") out[k] = link(v) ?? (type === "cta" && k === "button" ? def : null);

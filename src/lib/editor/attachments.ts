@@ -210,3 +210,60 @@ export async function videoFromLink(url: string, brandColor: string): Promise<{ 
   const posterUrl = await postImage(await canvasBlob(poster), "video-poster.jpg");
   return { url: posterUrl, link: url, preview: poster.toDataURL("image/jpeg", 0.6), title: info.title ?? null };
 }
+
+// ---------- section backgrounds ----------
+
+/** Average luminance (0–1) of an image or video frame, sampled small. */
+function brightness(src: CanvasImageSource, w: number, h: number): number {
+  const c = document.createElement("canvas");
+  c.width = 24;
+  c.height = Math.max(1, Math.round((24 * h) / w));
+  const g = c.getContext("2d")!;
+  g.drawImage(src, 0, 0, c.width, c.height);
+  const d = g.getImageData(0, 0, c.width, c.height).data;
+  let sum = 0;
+  for (let i = 0; i < d.length; i += 4) sum += (0.2126 * d[i]! + 0.7152 * d[i + 1]! + 0.0722 * d[i + 2]!) / 255;
+  return sum / (d.length / 4);
+}
+
+/**
+ * A section background from an image or video file. Videos can't play in email, so a still
+ * frame is used. Returns the image URL and a starting overlay: dark for most images (light
+ * text on top), light for very bright ones.
+ */
+export async function uploadBackground(file: File): Promise<{ url: string; bgColor: string; bgDim: number; fromVideo: boolean }> {
+  const video = file.type.startsWith("video/");
+  if (!video && !file.type.startsWith("image/")) throw new Error("Use an image (PNG, JPG, GIF) or a video");
+  const src = URL.createObjectURL(file);
+  try {
+    let lum: number;
+    let url: string;
+    if (video) {
+      const v = await new Promise<HTMLVideoElement>((res, rej) => {
+        const el = document.createElement("video");
+        el.muted = true;
+        el.preload = "auto";
+        el.playsInline = true;
+        el.onloadedmetadata = () => { el.currentTime = Math.min(1, (el.duration || 2) / 3); };
+        el.onseeked = () => res(el);
+        el.onerror = () => rej(new Error("Couldn't read that video (try MP4)"));
+        el.src = src;
+      });
+      const c = document.createElement("canvas");
+      const scale = Math.min(1, MAX_W / v.videoWidth);
+      c.width = Math.round(v.videoWidth * scale);
+      c.height = Math.round(v.videoHeight * scale);
+      c.getContext("2d")!.drawImage(v, 0, 0, c.width, c.height);
+      lum = brightness(c, c.width, c.height);
+      url = await postImage(await canvasBlob(c), "background.jpg");
+    } else {
+      const im = await loadImage(src);
+      lum = brightness(im, im.naturalWidth, im.naturalHeight);
+      url = (await uploadImage(file)).url;
+    }
+    const light = lum > 0.78;
+    return { url, bgColor: light ? "#FFFFFF" : "#000000", bgDim: light ? 0.35 : 0.45, fromVideo: video };
+  } finally {
+    URL.revokeObjectURL(src);
+  }
+}

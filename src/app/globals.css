@@ -2,6 +2,7 @@
 
 @theme inline {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-poppins), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --color-brand-50: #eef2ff;
   --color-brand-100: #e0e7ff;
   --color-brand-200: #c7d2fe;
@@ -87,3 +88,20 @@ body { font-family: var(--font-sans); font-feature-settings: "cv11", "ss01"; }
 @keyframes mode-spin { to { transform: rotate(360deg); } }
 @keyframes mode-icon { from { opacity: 0; transform: rotate(-90deg) scale(.4); } to { opacity: 1; transform: none; } }
 @keyframes mode-pop { from { opacity: 0; transform: translateY(6px) scale(.96); } to { opacity: 1; transform: none; } }
+
+/* Landing page */
+html { scroll-behavior: smooth; }
+.landing-glow {
+  background:
+    radial-gradient(40% 50% at 20% 0%, rgba(245, 85, 234, 0.16), transparent 70%),
+    radial-gradient(40% 50% at 85% 10%, rgba(85, 125, 245, 0.18), transparent 70%);
+}
+.text-gradient {
+  background: linear-gradient(90deg, #C026D3 0%, #6366F1 55%, #2563EB 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.float-slow { animation: float-y 6s ease-in-out infinite; }
+@keyframes float-y { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .float-slow { animation: none; } html { scroll-behavior: auto; } }

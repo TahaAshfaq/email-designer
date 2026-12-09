@@ -6,7 +6,7 @@ import { DEMO_BRANDS, SHOWCASE_STYLES } from "@/lib/landing/showcase";
 
 /**
  * Assemble mode (for the landing hero): sections start hidden and rise in one after another
- * when the parent page calls window.__assemble() inside the frame.
+ * when the parent page calls window.__assemble() inside the frame (__reset() hides them again).
  */
 const ASSEMBLE = `<style>
 .em-sec{opacity:0;transform:translateY(16px);filter:blur(6px);transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1),filter .7s ease}
@@ -17,6 +17,7 @@ document.addEventListener("DOMContentLoaded",function(){
   var secs=[].slice.call(root.children); secs.forEach(function(s){s.classList.add("em-sec");});
   window.__assemble=function(){secs.forEach(function(s,i){setTimeout(function(){s.classList.add("em-on");},120+i*130);});};
   window.__show=function(){secs.forEach(function(s){s.classList.add("em-on");});};
+  window.__reset=function(){secs.forEach(function(s){s.classList.remove("em-on");});};
 });
 </script>`;
 

@@ -5,7 +5,6 @@ import { ArrowRight, Check, FileText, Paperclip, Plus } from "lucide-react";
 import { HeroDemo } from "@/components/landing/HeroDemo";
 import { Plane } from "@/components/landing/Plane";
 import { Reveal } from "@/components/landing/Reveal";
-import { STYLES } from "@/lib/email/styles";
 import { thumb } from "@/lib/landing/showcase";
 
 export const metadata: Metadata = {
@@ -167,10 +166,17 @@ const WALL_B = [
   thumb("outreach", "minimal", "fernway"), thumb("event", "tech", "northwind", true), thumb("newsletter", "playful", "northwind"),
 ];
 
+const USE_CASES = [
+  { emoji: "🚀", title: "Product launches", body: "Big moments that look the part, with a clear call to action.", src: thumb("launch", "bold", "northwind"), alt: "A product launch email" },
+  { emoji: "📰", title: "Newsletters", body: "Readable, structured issues your audience looks forward to.", src: thumb("newsletter", "editorial", "bloom"), alt: "A newsletter email" },
+  { emoji: "🎟️", title: "Event invitations", body: "Dates, places and an RSVP that's impossible to miss.", src: thumb("event", "playful", "bloom"), alt: "An event invitation email" },
+  { emoji: "🤝", title: "Sales & follow-ups", body: "Personal one-to-one emails that still feel crafted.", src: thumb("outreach", "personal", "northwind"), alt: "A sales follow-up email" },
+];
+
 const FAQ = [
   { q: "Is Emolu free?", a: "Yes, Emolu is free while it's in beta. There's no signup: open the editor and start designing." },
   { q: "Will it look right in Gmail and Outlook?", a: "Emolu writes email-safe HTML (the table-based kind email apps expect) with styles inlined, and checks text contrast for you. “Copy for Gmail” pastes it into a draft; Export gives you the HTML." },
-  { q: "Do I need design or coding skills?", a: "Nope. Describe what you want and pick a style. Everything else is click-to-edit." },
+  { q: "Do I need design or coding skills?", a: "Nope. Describe what you want and Emolu handles the design. Everything else is click-to-edit." },
   { q: "Can I use my own brand?", a: "Yes. Add your logo, colors, fonts and tone of voice in Branding, plus an optional dark-mode palette. Every email follows them." },
   { q: "Which AI does Emolu use?", a: "Claude, by Anthropic. Emolu asks before every AI run, so nothing happens without you." },
   { q: "Where are my emails saved?", a: "In your browser, on your device. Images and files you attach are uploaded so email apps can show them." },
@@ -187,7 +193,7 @@ export default function Landing() {
           <Link href="/" aria-label="Emolu home"><Logo /></Link>
           <div className="hidden items-center gap-9 font-fun text-[16.5px] font-medium text-ink/70 md:flex">
             <a href="#how" className="transition hover:text-candy-700">How it works</a>
-            <a href="#styles" className="transition hover:text-candy-700">Styles</a>
+            <a href="#emails" className="transition hover:text-candy-700">Use cases</a>
             <a href="#faq" className="transition hover:text-candy-700">FAQ</a>
           </div>
           <Link href={APP} className="btn3d btn3d-pink h-11 px-5 text-[16px]">Open editor</Link>
@@ -233,7 +239,7 @@ export default function Landing() {
             <HeroDemo />
             {/* Side stickers only where there's room beside the demo. */}
             <div className="hidden xl:block" aria-hidden>
-              <Sticker tone="white" r={-8} className="bob absolute -left-16 top-40">🎨 8 styles</Sticker>
+              <Sticker tone="white" r={-8} className="bob absolute -left-16 top-40">🎨 Designed, not templated</Sticker>
               <Sticker tone="blue" r={7} className="bob absolute -right-20 top-72 [animation-delay:1.4s]">🌙 Dark mode</Sticker>
               <Sticker tone="pink" r={-5} className="bob absolute -right-14 bottom-52 [animation-delay:.7s]">✏️ Edit anything</Sticker>
             </div>
@@ -244,7 +250,7 @@ export default function Landing() {
         <section className="relative overflow-hidden bg-ink py-24 text-white">
           <div className="mx-auto max-w-3xl px-5 text-center">
             <h2 className="font-fun text-[38px] font-semibold leading-[1.05] sm:text-[52px]">Every email here was <span className="text-candy-300">made with Emolu</span>.</h2>
-            <p className="mt-4 text-[18px] text-white/60">Eight styles. Any brand. Light or dark.</p>
+            <p className="mt-4 text-[18px] text-white/60">Launches, newsletters, invites and follow-ups. Any brand, light or dark.</p>
           </div>
           <div className="marquee-wrap mt-14 space-y-6 [mask-image:linear-gradient(90deg,transparent,black_8%,black_92%,transparent)]">
             {[WALL_A, WALL_B].map((row, ri) => (
@@ -280,22 +286,22 @@ export default function Landing() {
           </div>
         </section>
 
-        {/* styles */}
-        <section id="styles" className="scroll-mt-20 bg-candy-50 py-28">
+        {/* every kind of email */}
+        <section id="emails" className="scroll-mt-20 bg-candy-50 py-28">
           <div className="mx-auto max-w-6xl px-5">
-            <Heading kicker="Styles" sub="Each style redesigns the whole email: type, spacing, layouts and little details. Your brand colors stay yours.">
-              Eight styles. <span className="marker">Zero</span> design skills.
+            <Heading kicker="Use cases" sub="Whatever you're sending, Emolu designs it properly: real layouts, considered typography and spacing, and your brand on every pixel.">
+              Every kind of email, <span className="marker">beautifully</span> designed.
             </Heading>
-            <div className="mt-16 grid grid-cols-2 gap-5 sm:gap-7 lg:grid-cols-4">
-              {STYLES.map((s, i) => (
-                <Reveal key={s.key} delay={(i % 4) * 80}>
+            <div className="mt-16 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+              {USE_CASES.map((u, i) => (
+                <Reveal key={u.title} delay={(i % 4) * 80}>
                   <figure className="group">
                     <div className="overflow-hidden rounded-[22px] border-2 border-b-[6px] border-[#EFE3F3] bg-white transition duration-300 group-hover:-translate-y-1.5 group-hover:rotate-[-1deg] group-hover:border-candy-300">
-                      <div className="h-[260px] overflow-hidden sm:h-[300px]"><Thumb src={thumb("launch", s.key)} alt={`The launch email in the ${s.name} style`} /></div>
+                      <div className="h-[320px] overflow-hidden"><Thumb src={u.src} alt={u.alt} /></div>
                     </div>
-                    <figcaption className="mt-3 px-1">
-                      <div className="font-fun text-[19px] font-semibold text-ink">{s.name}</div>
-                      <div className="text-[14px] text-ink/55">{s.desc}</div>
+                    <figcaption className="mt-4 px-1">
+                      <div className="font-fun text-[20px] font-semibold text-ink">{u.emoji} {u.title}</div>
+                      <div className="mt-1 text-[15px] leading-relaxed text-ink/60">{u.body}</div>
                     </figcaption>
                   </figure>
                 </Reveal>
@@ -348,7 +354,7 @@ export default function Landing() {
           <div className="flex items-center gap-3"><Logo className="h-[32px]" /> <span>Made with 💌</span></div>
           <div className="flex items-center gap-7">
             <a href="#how" className="hover:text-candy-700">How it works</a>
-            <a href="#styles" className="hover:text-candy-700">Styles</a>
+            <a href="#emails" className="hover:text-candy-700">Use cases</a>
             <a href="#faq" className="hover:text-candy-700">FAQ</a>
             <Link href={APP} className="font-semibold text-ink hover:text-candy-700">Open editor</Link>
           </div>

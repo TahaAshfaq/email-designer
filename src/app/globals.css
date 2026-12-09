@@ -153,3 +153,47 @@ html { scroll-behavior: smooth; }
   .marquee, .plane-fly, .trail, .bob { animation: none; }
   .btn3d, .sticker { transition: none; }
 }
+
+/* Hero before/after: the scanner wipes the plain email away (9s loop, shared timing). */
+.ba-plain, .ba-scan, .ba-before, .ba-after, .ba-brand { animation-duration: 9s; animation-iteration-count: infinite; animation-timing-function: linear; }
+.ba-plain { animation-name: ba-plain; }
+.ba-scan { animation-name: ba-scan; }
+.ba-before { animation-name: ba-before; }
+.ba-after { animation-name: ba-after; }
+.ba-brand { animation-name: ba-brand; }
+@keyframes ba-plain {
+  0%, 18% { clip-path: inset(0 0 0 0); opacity: 1; }
+  52% { clip-path: inset(100% 0 0 0); opacity: 1; }
+  88% { clip-path: inset(100% 0 0 0); opacity: 0; }
+  89% { clip-path: inset(0 0 0 0); opacity: 0; }
+  100% { clip-path: inset(0 0 0 0); opacity: 1; }
+}
+@keyframes ba-scan {
+  0%, 17% { top: 0%; opacity: 0; }
+  18% { top: 0%; opacity: 1; }
+  52% { top: 100%; opacity: 1; }
+  54%, 100% { top: 100%; opacity: 0; }
+}
+@keyframes ba-before {
+  0%, 46% { opacity: 1; transform: translate(-50%, 0) rotate(-2deg); }
+  52%, 92% { opacity: 0; transform: translate(-50%, -8px) rotate(-2deg); }
+  100% { opacity: 1; transform: translate(-50%, 0) rotate(-2deg); }
+}
+@keyframes ba-after {
+  0%, 50% { opacity: 0; transform: translate(-50%, 8px) scale(.9) rotate(2deg); }
+  56% { opacity: 1; transform: translate(-50%, 0) scale(1.06) rotate(2deg); }
+  60%, 86% { opacity: 1; transform: translate(-50%, 0) scale(1) rotate(2deg); }
+  92%, 100% { opacity: 0; transform: translate(-50%, 8px) scale(.9) rotate(2deg); }
+}
+@keyframes ba-brand {
+  0%, 56% { opacity: 0; transform: translateY(10px) scale(.9) rotate(-4deg); }
+  62% { opacity: 1; transform: translateY(0) scale(1.05) rotate(-4deg); }
+  65%, 86% { opacity: 1; transform: translateY(0) scale(1) rotate(-4deg); }
+  92%, 100% { opacity: 0; transform: translateY(10px) scale(.9) rotate(-4deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Show the result: the designed email with its label. */
+  .ba-plain, .ba-scan, .ba-before { animation: none; display: none; }
+  .ba-after, .ba-brand { animation: none; opacity: 1; transform: translate(-50%, 0) rotate(2deg); }
+  .ba-brand { transform: rotate(-4deg); }
+}

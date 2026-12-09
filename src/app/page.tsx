@@ -2,19 +2,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Check, FileText, Paperclip, Plus } from "lucide-react";
+import { BeforeAfter } from "@/components/landing/BeforeAfter";
 import { HeroDemo } from "@/components/landing/HeroDemo";
 import { Plane } from "@/components/landing/Plane";
 import { Reveal } from "@/components/landing/Reveal";
 import { thumb } from "@/lib/landing/showcase";
 
 export const metadata: Metadata = {
-  title: "Emolu — Type a sentence. Get a gorgeous email.",
-  description: "Emolu turns one line into a beautiful, on-brand email you can edit in place and paste straight into Gmail.",
+  title: "Emolu — Emails shouldn't be boring",
+  description: "Emolu turns plain words into beautifully designed, on-brand emails you can edit in place and paste straight into Gmail.",
 };
 
 const APP = "/app";
-// The plane flies around the headline, never across it: up the left margin, over the top, down the right.
-const TRAIL = "M 70 540 C 10 360, 60 140, 300 90 S 820 10, 1010 90 S 1210 260, 1150 420";
 
 // ---------- small pieces ----------
 
@@ -201,41 +200,44 @@ export default function Landing() {
       </header>
 
       <main>
-        {/* hero */}
-        <section className="relative">
-          {/* soft color fields */}
-          <div className="pointer-events-none absolute inset-0 -z-0" aria-hidden
-            style={{ background: "radial-gradient(38% 45% at 12% 18%, #FFE4FD 0%, transparent 70%), radial-gradient(35% 40% at 90% 12%, #E0FAFF 0%, transparent 70%), radial-gradient(40% 35% at 50% 100%, #FFF4FE 0%, transparent 70%)" }} />
-          {/* paper plane mascot on its trail */}
-          <div className="pointer-events-none absolute left-1/2 top-6 hidden h-[560px] w-[1200px] -translate-x-1/2 lg:block" aria-hidden>
-            <svg width="1200" height="560" className="absolute inset-0"><path d={TRAIL} fill="none" stroke="#FF9BF8" strokeWidth="3" strokeLinecap="round" className="trail" /></svg>
-            <div className="plane-fly absolute left-0 top-0" style={{ ["--path" as string]: `path("${TRAIL}")` }}><Plane size={54} /></div>
-          </div>
-
-          <div className="relative z-10 mx-auto max-w-6xl px-5 pb-16 pt-16 text-center sm:pt-24">
-            <Sticker tone="pink" r={-3} className="mb-7 text-[15px]">💌 The AI email designer · free in beta</Sticker>
-            <h1 className="mx-auto max-w-[900px] font-fun text-[52px] font-semibold leading-[0.98] tracking-[-0.02em] text-ink sm:text-[84px]">
-              Type a sentence.<br />Get a <span className="relative inline-block">
-                <span className="relative z-10 text-candy-600">gorgeous</span>
-                <svg className="absolute -bottom-2 left-0 z-0 h-4 w-full sm:-bottom-3 sm:h-5" viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden>
-                  <path d="M3 14 C 50 4, 90 18, 140 9 S 240 4, 297 11" fill="none" stroke="#42A7FF" strokeWidth="6" strokeLinecap="round" />
-                </svg>
-              </span> email.
-            </h1>
-            <p className="mx-auto mt-8 max-w-[620px] text-[18.5px] leading-relaxed text-ink/65 sm:text-[20px]">
-              Emolu turns one line into a beautiful, on-brand email you can edit in place and drop straight into Gmail. No templates. No code. No fuss.
-            </p>
-            <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
-              <Link href={APP} className="btn3d btn3d-pink h-14 px-7 text-[19px] font-bold">Start designing, it&apos;s free <ArrowRight size={20} strokeWidth={2.6} /></Link>
-              <a href="#how" className="btn3d btn3d-white h-14 px-7 text-[19px]">See how it works</a>
+        {/* hero: words on the left, before → after on the right */}
+        <section className="relative overflow-hidden">
+          <div className="pointer-events-none absolute inset-0" aria-hidden
+            style={{ background: "radial-gradient(38% 50% at 10% 20%, #FFE4FD 0%, transparent 70%), radial-gradient(35% 45% at 92% 30%, #E0FAFF 0%, transparent 70%), radial-gradient(40% 35% at 55% 100%, #FFF4FE 0%, transparent 70%)" }} />
+          <div className="relative z-10 mx-auto grid max-w-6xl items-center gap-14 px-5 pb-24 pt-14 lg:grid-cols-[1.05fr_1fr] lg:pt-20">
+            <div className="text-center lg:text-left">
+              <Sticker tone="pink" r={-3} className="mb-7 text-[15px]">💌 The AI email designer · free in beta</Sticker>
+              <h1 className="font-fun text-[50px] font-semibold leading-[0.98] tracking-[-0.02em] text-ink sm:text-[66px] lg:text-[72px]">
+                Emails shouldn&apos;t be{" "}
+                <span className="relative inline-block">
+                  <span className="relative z-10">boring</span>
+                  <svg className="absolute -bottom-2 left-0 z-0 h-4 w-full sm:-bottom-3 sm:h-5" viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden>
+                    <path d="M3 14 C 50 4, 90 18, 140 9 S 240 4, 297 11" fill="none" stroke="#42A7FF" strokeWidth="6" strokeLinecap="round" />
+                  </svg>
+                </span>{" "}
+                as <span className="inline-block -rotate-3 text-candy-600">fu<span className="text-candy-500">**</span></span>
+              </h1>
+              <p className="mx-auto mt-8 max-w-[540px] text-[18.5px] leading-relaxed text-ink/65 sm:text-[19.5px] lg:mx-0">
+                Emolu turns plain words into beautifully designed, on-brand emails you can edit in place and drop straight into Gmail. No templates. No code. No fuss.
+              </p>
+              <div className="mt-10 flex flex-wrap items-center justify-center gap-4 lg:justify-start">
+                <Link href={APP} className="btn3d btn3d-pink h-14 px-7 text-[19px] font-bold">Start designing, it&apos;s free <ArrowRight size={20} strokeWidth={2.6} /></Link>
+                <a href="#demo" className="btn3d btn3d-white h-14 px-7 text-[19px]">Watch it work</a>
+              </div>
+              <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 font-fun text-[15.5px] font-medium text-ink/55 lg:justify-start">
+                <span>✓ No signup</span><span>✓ Works in Gmail &amp; Outlook</span><span>✓ Your brand, built in</span>
+              </div>
             </div>
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 font-fun text-[15.5px] font-medium text-ink/55">
-              <span>✓ No signup</span><span>✓ Works in Gmail &amp; Outlook</span><span>✓ Your brand, built in</span>
-            </div>
+            <BeforeAfter />
           </div>
+        </section>
 
-          {/* live demo */}
-          <div className="relative z-10 mx-auto max-w-[920px] px-4 pb-28">
+        {/* live demo: one sentence in, a designed email out */}
+        <section id="demo" className="relative scroll-mt-20 border-t-2 border-[#F6EDF8] bg-white py-24">
+          <div className="mx-auto max-w-6xl px-5">
+            <Heading kicker="Watch it work" sub="Type what the email is for. Emolu writes it, designs it and brands it.">One sentence in. <span className="marker">A designed email</span> out.</Heading>
+          </div>
+          <div className="relative mx-auto mt-14 max-w-[920px] px-4">
             <HeroDemo />
             {/* Side stickers only where there's room beside the demo. */}
             <div className="hidden xl:block" aria-hidden>

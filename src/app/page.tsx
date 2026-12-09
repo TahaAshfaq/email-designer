@@ -195,18 +195,16 @@ export default function Landing() {
             <a href="#emails" className="transition hover:text-candy-700">Use cases</a>
             <a href="#faq" className="transition hover:text-candy-700">FAQ</a>
           </div>
-          <Link href={APP} className="btn3d btn3d-pink h-11 px-5 text-[16px]">Open editor</Link>
+          {/* No accounts yet: Login opens the editor for now. */}
+          <Link href={APP} className="btn3d btn3d-blue h-11 px-6 text-[16px]">Login</Link>
         </nav>
       </header>
 
       <main>
         {/* hero: words on the left, before → after on the right */}
         <section className="relative overflow-hidden">
-          <div className="pointer-events-none absolute inset-0" aria-hidden
-            style={{ background: "radial-gradient(38% 50% at 10% 20%, #FFE4FD 0%, transparent 70%), radial-gradient(35% 45% at 92% 30%, #E0FAFF 0%, transparent 70%), radial-gradient(40% 35% at 55% 100%, #FFF4FE 0%, transparent 70%)" }} />
           <div className="relative z-10 mx-auto grid max-w-6xl items-center gap-14 px-5 pb-24 pt-14 lg:grid-cols-[1.05fr_1fr] lg:pt-20">
             <div className="text-center lg:text-left">
-              <Sticker tone="pink" r={-3} className="mb-7 text-[15px]">💌 The AI email designer · free in beta</Sticker>
               <h1 className="font-fun text-[50px] font-semibold leading-[0.98] tracking-[-0.02em] text-ink sm:text-[66px] lg:text-[72px]">
                 Emails shouldn&apos;t be{" "}
                 <span className="relative inline-block">

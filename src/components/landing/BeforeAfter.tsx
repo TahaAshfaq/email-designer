@@ -57,7 +57,7 @@ export function BeforeAfter() {
       {/* brand applied */}
       <div className="ba-brand absolute -left-8 bottom-10 hidden items-center gap-2.5 rounded-2xl border-2 border-b-4 border-[#EFE3F3] bg-white px-3.5 py-2.5 shadow-xl sm:flex">
         <span className="flex -space-x-1">{["#4F46E5", "#8B5CF6", "#F59E0B"].map((c) => <span key={c} className="h-5 w-5 rounded-full ring-2 ring-white" style={{ background: c }} />)}</span>
-        <span className="font-fun text-[15px] font-semibold text-ink">Northwind brand applied</span>
+        <span className="font-fun text-[15px] font-semibold text-ink">Your branding applied</span>
       </div>
     </div>
   );

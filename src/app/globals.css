@@ -76,6 +76,8 @@ body { font-family: var(--font-sans); font-feature-settings: "cv11", "ss01"; }
     radial-gradient(ellipse at center, #F5FAFF 0%, #CDE4FF 100%) padding-box,
     linear-gradient(90deg, #557DF5 0%, #C8E3FF 50%, #0D72C5 100%) border-box;
 }
+/* The gradient pills as standalone buttons: even border all round. */
+.pill-copy.pill-solo, .pill-export.pill-solo { border-width: 2px; }
 .pill-press { transition: transform .15s cubic-bezier(.2,.7,.2,1), filter .15s ease; }
 .pill-press:hover { filter: brightness(1.03) saturate(1.05); }
 .pill-press:active { transform: scale(.96); filter: brightness(.97); }
@@ -156,46 +158,38 @@ html { scroll-behavior: smooth; }
   .btn3d, .sticker { transition: none; }
 }
 
-/* Hero before/after: the scanner wipes the plain email away (9s loop, shared timing). */
-.ba-plain, .ba-scan, .ba-before, .ba-after, .ba-brand { animation-duration: 9s; animation-iteration-count: infinite; animation-timing-function: linear; }
-.ba-plain { animation-name: ba-plain; }
-.ba-scan { animation-name: ba-scan; }
-.ba-before { animation-name: ba-before; }
-.ba-after { animation-name: ba-after; }
-.ba-brand { animation-name: ba-brand; }
-@keyframes ba-plain {
-  0%, 18% { clip-path: inset(0 0 0 0); opacity: 1; }
-  52% { clip-path: inset(100% 0 0 0); opacity: 1; }
-  88% { clip-path: inset(100% 0 0 0); opacity: 0; }
-  89% { clip-path: inset(0 0 0 0); opacity: 0; }
-  100% { clip-path: inset(0 0 0 0); opacity: 1; }
-}
-@keyframes ba-scan {
-  0%, 17% { top: 0%; opacity: 0; }
-  18% { top: 0%; opacity: 1; }
-  52% { top: 100%; opacity: 1; }
-  54%, 100% { top: 100%; opacity: 0; }
-}
-@keyframes ba-before {
-  0%, 46% { opacity: 1; transform: translate(-50%, 0) rotate(-2deg); }
-  52%, 92% { opacity: 0; transform: translate(-50%, -8px) rotate(-2deg); }
-  100% { opacity: 1; transform: translate(-50%, 0) rotate(-2deg); }
-}
-@keyframes ba-after {
-  0%, 50% { opacity: 0; transform: translate(-50%, 8px) scale(.9) rotate(2deg); }
-  56% { opacity: 1; transform: translate(-50%, 0) scale(1.06) rotate(2deg); }
-  60%, 86% { opacity: 1; transform: translate(-50%, 0) scale(1) rotate(2deg); }
-  92%, 100% { opacity: 0; transform: translate(-50%, 8px) scale(.9) rotate(2deg); }
-}
-@keyframes ba-brand {
-  0%, 56% { opacity: 0; transform: translateY(10px) scale(.9) rotate(-4deg); }
-  62% { opacity: 1; transform: translateY(0) scale(1.05) rotate(-4deg); }
-  65%, 86% { opacity: 1; transform: translateY(0) scale(1) rotate(-4deg); }
-  92%, 100% { opacity: 0; transform: translateY(10px) scale(.9) rotate(-4deg); }
-}
+/* Hero sky (Frame 14): rays sway, the sun rises, clouds drift, pink clouds breathe. */
+.sky-rays { animation: sky-rays 14s ease-in-out infinite; }
+@keyframes sky-rays { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+.sky-sun { animation: sky-sun 1.8s cubic-bezier(.2,.8,.2,1) both, sky-glow 6s ease-in-out 1.8s infinite; }
+@keyframes sky-sun { from { transform: translateY(160px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes sky-glow { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.06) saturate(1.15); } }
+.sky-cloud { animation: sky-drift 11s ease-in-out infinite; }
+.sky-cloud-1 { animation-duration: 14s; animation-delay: -4s; }
+.sky-cloud-2 { animation-duration: 12s; animation-delay: -7s; }
+.sky-cloud-3 { animation-duration: 16s; animation-delay: -2s; }
+@keyframes sky-drift { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(34px, -8px); } }
+.sky-pink { animation: sky-breathe 9s ease-in-out infinite; }
+.sky-pink-1 { animation-delay: -3s; }
+.sky-pink-2 { animation: none; }
+@keyframes sky-breathe { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
 @media (prefers-reduced-motion: reduce) {
-  /* Show the result: the designed email with its label. */
-  .ba-plain, .ba-scan, .ba-before { animation: none; display: none; }
-  .ba-after, .ba-brand { animation: none; opacity: 1; transform: translate(-50%, 0) rotate(2deg); }
-  .ba-brand { transform: rotate(-4deg); }
+  .sky-rays, .sky-sun, .sky-cloud, .sky-pink { animation: none; }
+}
+
+/* Section 2 email journey: the scan (middle panel) and the reveal (right panel). */
+.ej-plain { clip-path: inset(0 0 0 0); }
+.ej-scan { opacity: 0; }
+.ej-final, .ej-ready { opacity: 0; }
+.ej-ready { transform: translate(-50%, 8px) rotate(-3deg); }
+.ej-run .ej-plain { animation: ej-plain 2.4s cubic-bezier(.45,.05,.4,1) .15s both; }
+.ej-run .ej-scan { animation: ej-scan 2.4s cubic-bezier(.45,.05,.4,1) .15s both; }
+.ej-run .ej-final { animation: ej-final .8s cubic-bezier(.2,.8,.2,1) 2.5s both; }
+.ej-run .ej-ready { animation: ej-ready .5s cubic-bezier(.3,1.6,.5,1) 3.2s both; }
+@keyframes ej-plain { to { clip-path: inset(100% 0 0 0); } }
+@keyframes ej-scan { 0% { top: 0%; opacity: 1; } 92% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
+@keyframes ej-final { from { opacity: 0; transform: translateY(18px) scale(.97); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes ej-ready { from { opacity: 0; transform: translate(-50%, 10px) scale(.8) rotate(-3deg); } to { opacity: 1; transform: translate(-50%, 0) rotate(-3deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .ej-run .ej-plain, .ej-run .ej-scan, .ej-run .ej-final, .ej-run .ej-ready { animation-duration: 1ms; animation-delay: 0s; }
 }

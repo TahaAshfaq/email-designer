@@ -2,8 +2,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Check, FileText, Paperclip, Plus } from "lucide-react";
-import { BeforeAfter } from "@/components/landing/BeforeAfter";
-import { HeroDemo } from "@/components/landing/HeroDemo";
+import { EmailJourney } from "@/components/landing/EmailJourney";
+import { HeroSky } from "@/components/landing/HeroSky";
 import { Plane } from "@/components/landing/Plane";
 import { Reveal } from "@/components/landing/Reveal";
 import { thumb } from "@/lib/landing/showcase";
@@ -214,6 +214,13 @@ function MarkCell({ m, why, emolu = false }: { m: Mark; why?: string; emolu?: bo
   );
 }
 
+// Placeholder plans: shown as a preview until pricing is decided.
+const PLANS = [
+  { name: "Starter", price: "$0", per: "free in beta", blurb: "For trying Emolu and the occasional email.", features: ["20 AI designs a month", "Click-to-edit everything", "Copy for Gmail & HTML export", "1 brand"], cta: "Start free", featured: false },
+  { name: "Pro", price: "$12", per: "per month", blurb: "For founders and marketers who send every week.", features: ["Unlimited AI designs", "Images, videos & PDFs in AI edits", "Brand kit with dark mode", "Up to 3 brands"], cta: "Get Pro", featured: true },
+  { name: "Team", price: "$29", per: "per month, 5 seats", blurb: "For teams that share brands and emails.", features: ["Everything in Pro", "Shared brands & emails", "Comments & approvals", "Priority support"], cta: "Talk to us", featured: false },
+];
+
 const FAQ = [
   { q: "Is Emolu free?", a: "Yes, Emolu is free while it's in beta. There's no signup: open the editor and start designing." },
   { q: "Will it look right in Gmail and Outlook?", a: "Emolu writes email-safe HTML (the table-based kind email apps expect) with styles inlined, and checks text contrast for you. “Copy for Gmail” pastes it into a draft; Export gives you the HTML." },
@@ -232,59 +239,54 @@ export default function Landing() {
       <header className="sticky top-0 z-50 border-b-2 border-[#F6EDF8] bg-white/85 backdrop-blur-xl">
         <nav className="mx-auto flex h-[72px] max-w-6xl items-center justify-between px-5">
           <Link href="/" aria-label="Emolu home"><Logo /></Link>
-          <div className="hidden items-center gap-9 font-fun text-[16.5px] font-medium text-ink/70 md:flex">
-            <a href="#why" className="transition hover:text-candy-700">Why Emolu</a>
+          <div className="hidden items-center gap-9 font-display text-[15px] text-ink/70 md:flex">
             <a href="#how" className="transition hover:text-candy-700">How it works</a>
-            <a href="#emails" className="transition hover:text-candy-700">Use cases</a>
-            <a href="#faq" className="transition hover:text-candy-700">FAQ</a>
+            <a href="#why" className="transition hover:text-candy-700">Why Emolu</a>
+            <a href="#faq" className="transition hover:text-candy-700">FAQs</a>
+            <a href="#pricing" className="transition hover:text-candy-700">Pricing</a>
           </div>
           {/* No accounts yet: Login opens the editor for now. */}
-          <Link href={APP} className="btn3d btn3d-blue h-11 px-6 text-[16px]">Login</Link>
+          <Link href={APP} className="pill-press pill-export pill-solo rounded-full px-6 py-2 font-display text-[15px] font-medium text-ink">Login</Link>
         </nav>
       </header>
 
       <main>
-        {/* hero: words on the left, before → after on the right */}
-        <section className="relative overflow-hidden">
-          <div className="relative z-10 mx-auto grid max-w-6xl items-center gap-14 px-5 pb-24 pt-14 lg:grid-cols-[1.05fr_1fr] lg:pt-20">
-            <div className="text-center lg:text-left">
-              <h1 className="font-fun text-[50px] font-semibold leading-[0.98] tracking-[-0.02em] text-ink sm:text-[66px] lg:text-[72px]">
-                Emails shouldn&apos;t be{" "}
-                <span className="relative inline-block">
-                  <span className="relative z-10">boring</span>
-                  <svg className="absolute -bottom-2 left-0 z-0 h-4 w-full sm:-bottom-3 sm:h-5" viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden>
-                    <path d="M3 14 C 50 4, 90 18, 140 9 S 240 4, 297 11" fill="none" stroke="#42A7FF" strokeWidth="6" strokeLinecap="round" />
-                  </svg>
-                </span>{" "}
-                as <span className="inline-block -rotate-3 text-candy-600">fu<span className="text-candy-500">**</span></span>
-              </h1>
-              <p className="mx-auto mt-8 max-w-[540px] text-[18.5px] leading-relaxed text-ink/65 sm:text-[19.5px] lg:mx-0">
-                Emolu turns plain words into beautifully designed, on-brand emails you can edit in place and drop straight into Gmail. No templates. No code. No fuss.
-              </p>
-              <div className="mt-10 flex flex-wrap items-center justify-center gap-4 lg:justify-start">
-                <Link href={APP} className="btn3d btn3d-pink h-14 px-7 text-[19px] font-bold">Start designing, it&apos;s free <ArrowRight size={20} strokeWidth={2.6} /></Link>
-                <a href="#demo" className="btn3d btn3d-white h-14 px-7 text-[19px]">Watch it work</a>
-              </div>
-              <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 font-fun text-[15.5px] font-medium text-ink/55 lg:justify-start">
-                <span>✓ No signup</span><span>✓ Works in Gmail &amp; Outlook</span><span>✓ Your brand, built in</span>
-              </div>
-            </div>
-            <BeforeAfter />
+        {/* hero: the sky (Frame 14) — rays, rising sun, drifting clouds */}
+        <section className="relative isolate min-h-[640px] overflow-hidden sm:aspect-[1918/1049] sm:min-h-[600px] lg:max-h-[860px] lg:w-full">
+          <HeroSky />
+          <div className="relative z-10 mx-auto max-w-4xl px-5 pt-16 text-center sm:pt-24 lg:pt-28">
+            <h1 className="font-fun text-[46px] font-semibold leading-[1.0] tracking-[-0.02em] text-ink sm:text-[64px] lg:text-[76px]">
+              Emails shouldn&apos;t be{" "}
+              <span className="relative inline-block">
+                <span className="relative z-10">boring</span>
+                <svg className="absolute -bottom-2 left-0 z-0 h-4 w-full sm:-bottom-3 sm:h-5" viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden>
+                  <path d="M3 14 C 50 4, 90 18, 140 9 S 240 4, 297 11" fill="none" stroke="#42A7FF" strokeWidth="6" strokeLinecap="round" />
+                </svg>
+              </span>{" "}
+              as <span className="inline-block -rotate-3 text-candy-600">fu<span className="text-candy-500">**</span></span>
+            </h1>
+            <p className="mx-auto mt-6 max-w-[560px] text-[17px] leading-relaxed text-ink/70 sm:text-[18.5px]">
+              Emolu turns plain words into beautifully designed, on-brand emails you can edit in place and drop straight into Gmail. No templates. No code. No fuss.
+            </p>
+            <Link href={APP} className="pill-press pill-copy pill-solo mt-9 inline-flex items-center gap-2 rounded-full px-6 py-3 font-display text-[16px] font-medium text-ink">
+              Design my Email <ArrowRight size={17} />
+            </Link>
           </div>
         </section>
 
-        {/* live demo: one sentence in, a designed email out */}
-        <section id="demo" className="relative scroll-mt-20 border-t-2 border-[#F6EDF8] bg-white py-24">
+        {/* your emails before Emolu → after */}
+        <section id="demo" className="relative scroll-mt-20 bg-[#FFE8FE] pb-28 pt-6">
           <div className="mx-auto max-w-6xl px-5">
-            <Heading kicker="Watch it work" sub="Type what the email is for. Emolu writes it, designs it and brands it.">One sentence in. <span className="marker">A designed email</span> out.</Heading>
-          </div>
-          <div className="relative mx-auto mt-14 max-w-[920px] px-4">
-            <HeroDemo />
-            {/* Side stickers only where there's room beside the demo. */}
-            <div className="hidden xl:block" aria-hidden>
-              <Sticker tone="white" r={-8} className="bob absolute -left-16 top-40">🎨 Designed, not templated</Sticker>
-              <Sticker tone="blue" r={7} className="bob absolute -right-20 top-72 [animation-delay:1.4s]">🌙 Dark mode</Sticker>
-              <Sticker tone="pink" r={-5} className="bob absolute -right-14 bottom-52 [animation-delay:.7s]">✏️ Edit anything</Sticker>
+            <h2 className="mb-8 font-fun text-[34px] font-semibold leading-tight text-ink sm:text-[44px]">
+              Your emails <span className="text-candy-500">before</span> Emolu…
+            </h2>
+            <div className="relative">
+              <EmailJourney />
+              <div className="hidden xl:block" aria-hidden>
+                <Sticker tone="white" r={-4} className="bob absolute left-[31%] top-40 z-10">🎨 Designed, not templated</Sticker>
+                <Sticker tone="blue" r={6} className="bob absolute -right-16 top-[46%] z-10 [animation-delay:1.4s]">🌙 Dark mode</Sticker>
+                <Sticker tone="pink" r={-6} className="bob absolute -left-24 bottom-28 z-10 [animation-delay:.7s]">✏️ Edit anything</Sticker>
+              </div>
             </div>
           </div>
         </section>
@@ -439,6 +441,34 @@ export default function Landing() {
           </div>
         </section>
 
+        {/* pricing (placeholder) */}
+        <section id="pricing" className="scroll-mt-20 py-28">
+          <div className="mx-auto max-w-6xl px-5">
+            <Heading kicker="Pricing" sub="Start free. Upgrade when Emolu becomes part of your week.">Simple plans, <span className="marker">no surprises</span>.</Heading>
+            <div className="mt-16 grid items-stretch gap-6 md:grid-cols-3">
+              {PLANS.map((pl, i) => (
+                <Reveal key={pl.name} delay={i * 90} className="h-full">
+                  <div className={`relative flex h-full flex-col rounded-[28px] border-2 border-b-[6px] p-7 ${pl.featured ? "border-candy-500 bg-candy-50" : "border-[#EFE3F3] bg-white"}`}>
+                    {pl.featured && <span className="absolute -top-4 left-1/2 -translate-x-1/2 rotate-[-3deg] whitespace-nowrap rounded-xl border-2 border-b-4 border-candy-700 bg-candy-500 px-3 py-0.5 font-fun text-[14px] font-bold text-white">Most popular</span>}
+                    <div className="font-fun text-[22px] font-semibold text-ink">{pl.name}</div>
+                    <p className="mt-1 text-[15px] text-ink/60">{pl.blurb}</p>
+                    <div className="mt-6 flex items-baseline gap-2"><span className="font-fun text-[48px] font-bold leading-none text-ink">{pl.price}</span><span className="text-[14px] text-ink/50">{pl.per}</span></div>
+                    <ul className="mt-6 flex-1 space-y-3">
+                      {pl.features.map((f) => (
+                        <li key={f} className="flex items-start gap-2.5 text-[15.5px] text-ink/75">
+                          <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold ${pl.featured ? "bg-candy-500 text-white" : "bg-candy-100 text-candy-700"}`}>✓</span>{f}
+                        </li>
+                      ))}
+                    </ul>
+                    <Link href={APP} className={`btn3d mt-8 h-12 px-6 text-[16px] ${pl.featured ? "btn3d-pink" : "btn3d-white"}`}>{pl.cta}</Link>
+                  </div>
+                </Reveal>
+              ))}
+            </div>
+            <p className="mt-6 text-center text-[13px] text-ink/45">Pricing preview: plans and prices may change before launch. Emolu is free while in beta.</p>
+          </div>
+        </section>
+
         {/* faq */}
         <section id="faq" className="scroll-mt-20 py-28">
           <div className="mx-auto grid max-w-6xl gap-12 px-5 lg:grid-cols-[1fr_1.4fr]">
@@ -485,6 +515,7 @@ export default function Landing() {
             <a href="#how" className="hover:text-candy-700">How it works</a>
             <a href="#emails" className="hover:text-candy-700">Use cases</a>
             <a href="#faq" className="hover:text-candy-700">FAQ</a>
+            <a href="#pricing" className="hover:text-candy-700">Pricing</a>
             <Link href={APP} className="font-semibold text-ink hover:text-candy-700">Open editor</Link>
           </div>
           <div>© 2026 Emolu</div>

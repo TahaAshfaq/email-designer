@@ -177,19 +177,18 @@ html { scroll-behavior: smooth; }
   .sky-rays, .sky-sun, .sky-cloud, .sky-pink { animation: none; }
 }
 
-/* Section 2 email journey: the scan (middle panel) and the reveal (right panel). */
+/* Section 2 email journey: scanners sweep the plain emails away (per-panel delay set inline). */
 .ej-plain { clip-path: inset(0 0 0 0); }
 .ej-scan { opacity: 0; }
-.ej-final, .ej-ready { opacity: 0; }
-.ej-ready { transform: translate(-50%, 8px) rotate(-3deg); }
-.ej-run .ej-plain { animation: ej-plain 2.4s cubic-bezier(.45,.05,.4,1) .15s both; }
-.ej-run .ej-scan { animation: ej-scan 2.4s cubic-bezier(.45,.05,.4,1) .15s both; }
-.ej-run .ej-final { animation: ej-final .8s cubic-bezier(.2,.8,.2,1) 2.5s both; }
-.ej-run .ej-ready { animation: ej-ready .5s cubic-bezier(.3,1.6,.5,1) 3.2s both; }
+.ej-run .ej-plain { animation: ej-plain 2.4s cubic-bezier(.45,.05,.4,1) both; }
+.ej-run .ej-scan { animation: ej-scan 2.4s cubic-bezier(.45,.05,.4,1) both; }
 @keyframes ej-plain { to { clip-path: inset(100% 0 0 0); } }
 @keyframes ej-scan { 0% { top: 0%; opacity: 1; } 92% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
-@keyframes ej-final { from { opacity: 0; transform: translateY(18px) scale(.97); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
-@keyframes ej-ready { from { opacity: 0; transform: translate(-50%, 10px) scale(.8) rotate(-3deg); } to { opacity: 1; transform: translate(-50%, 0) rotate(-3deg); } }
+.ej-status { animation: ej-status .45s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes ej-status { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.ej-dots::after { content: "…"; display: inline-block; width: 1.1em; text-align: left; animation: ej-dots 1.2s steps(4) infinite; overflow: hidden; vertical-align: bottom; }
+@keyframes ej-dots { 0% { width: 0; } 100% { width: 1.1em; } }
 @media (prefers-reduced-motion: reduce) {
-  .ej-run .ej-plain, .ej-run .ej-scan, .ej-run .ej-final, .ej-run .ej-ready { animation-duration: 1ms; animation-delay: 0s; }
+  .ej-run .ej-plain, .ej-run .ej-scan { animation-duration: 1ms; animation-delay: 0s !important; }
+  .ej-status, .ej-dots::after { animation: none; }
 }

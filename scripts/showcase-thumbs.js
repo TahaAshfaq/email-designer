@@ -17,6 +17,7 @@ const SHOTS = [
   ["newsletter", "classic", "fernway", false], ["launch", "bold", "bloom", true], ["outreach", "minimal", "fernway", false],
   ["event", "tech", "northwind", true], ["newsletter", "playful", "northwind", false], ["launch", "editorial", "bloom", false],
   ["event", "playful", "northwind", false], ["event", "playful", "fernway", false], ["event", "playful", "northwind", true],
+  ["outreach", "classic", "bloom", false],
 ];
 
 (async () => {

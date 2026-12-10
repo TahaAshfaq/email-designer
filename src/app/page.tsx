@@ -278,14 +278,12 @@ export default function Landing() {
         {/* your emails before Emolu → after */}
         <section id="demo" className="relative scroll-mt-20 bg-[#FFE8FE] pb-28 pt-6">
           <div className="mx-auto max-w-6xl px-5">
-            <h2 className="mb-8 font-fun text-[34px] font-semibold leading-tight text-ink sm:text-[44px]">
-              Your emails <span className="text-candy-500">before</span> Emolu…
-            </h2>
+            <h2 className="sr-only">Your emails before and after Emolu</h2>
             <div className="relative">
               <EmailJourney />
               <div className="hidden xl:block" aria-hidden>
-                <Sticker tone="white" r={-4} className="bob absolute left-[31%] top-40 z-10">🎨 Designed, not templated</Sticker>
-                <Sticker tone="blue" r={6} className="bob absolute -right-16 top-[46%] z-10 [animation-delay:1.4s]">🌙 Dark mode</Sticker>
+                <Sticker tone="white" r={-4} className="bob absolute -top-6 left-[42%] z-10">🎨 Designed, not templated</Sticker>
+                <Sticker tone="blue" r={6} className="bob absolute -right-24 top-[46%] z-10 [animation-delay:1.4s]">🌙 Dark mode</Sticker>
                 <Sticker tone="pink" r={-6} className="bob absolute -left-24 bottom-28 z-10 [animation-delay:.7s]">✏️ Edit anything</Sticker>
               </div>
             </div>

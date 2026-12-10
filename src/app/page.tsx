@@ -172,6 +172,48 @@ const USE_CASES = [
   { emoji: "🤝", title: "Sales & follow-ups", body: "Personal one-to-one emails that still feel crafted.", src: thumb("outreach", "personal", "northwind"), alt: "A sales follow-up email" },
 ];
 
+// ---------- why Emolu ----------
+
+type Mark = "yes" | "no" | "part";
+const ALTERNATIVES = [
+  { name: "Plain-text email", emoji: "📝" },
+  { name: "Drag & drop builders", emoji: "🧱" },
+  { name: "Hiring a designer", emoji: "🧑‍🎨" },
+  { name: "Generic AI chat", emoji: "💬" },
+];
+/** Each row: the four alternatives (with a short reason when it's "part"), then Emolu. */
+const COMPARE: { label: string; marks: [Mark, string?][] }[] = [
+  { label: "Looks professionally designed", marks: [["no"], ["part", "if you're a designer"], ["yes"], ["no"]] },
+  { label: "Your brand on every email, automatically", marks: [["no"], ["part", "after template setup"], ["yes"], ["no"]] },
+  { label: "Ready in about a minute", marks: [["yes"], ["no", "hours"], ["no", "days"], ["part", "words only"]] },
+  { label: "Writes the copy with you", marks: [["no"], ["no"], ["no"], ["yes"]] },
+  { label: "Edit anything with a click", marks: [["yes"], ["part", "drag & drop"], ["no", "send revisions"], ["no", "re-prompt"]] },
+  { label: "Holds up in Gmail & Outlook", marks: [["yes"], ["yes"], ["part", "depends on the build"], ["part", "pasted HTML breaks"]] },
+];
+
+const HELPS = [
+  { emoji: "🚀", who: "Founders & small teams", title: "No designer? No problem.", body: "Launches, product updates and investor notes that look like a much bigger company sent them.", instead: "Instead of plain text nobody reads" },
+  { emoji: "📣", who: "Marketers", title: "From brief to on-brand email in minutes.", body: "Drop in the brief or PDF, get a designed campaign in your brand, then tweak any word, color or layout.", instead: "Instead of an afternoon in a template builder" },
+  { emoji: "🤝", who: "Sales & customer success", title: "Personal, but polished.", body: "Follow-ups, onboarding and renewal emails that read like a person wrote them and look like your brand.", instead: "Instead of copy-pasting the same tired template" },
+];
+
+function MarkCell({ m, why, emolu = false }: { m: Mark; why?: string; emolu?: boolean }) {
+  const chip = {
+    yes: emolu ? "bg-candy-500 text-white shadow-[0_3px_0_0_#C50DBF]" : "bg-emerald-100 text-emerald-700",
+    no: "bg-zinc-100 text-zinc-400",
+    part: "bg-amber-100 text-amber-700",
+  }[m];
+  const label = { yes: "Yes", no: "No", part: "Partly" }[m];
+  return (
+    <div className="flex flex-col items-center gap-1">
+      <span className={`grid h-8 w-8 place-items-center rounded-full font-fun text-[16px] font-bold ${chip}`} aria-label={label} role="img">
+        {m === "yes" ? "✓" : m === "no" ? "✕" : <span className="text-[20px] leading-none">~</span>}
+      </span>
+      {why && <span className="text-center text-[11.5px] leading-tight text-ink/45">{why}</span>}
+    </div>
+  );
+}
+
 const FAQ = [
   { q: "Is Emolu free?", a: "Yes, Emolu is free while it's in beta. There's no signup: open the editor and start designing." },
   { q: "Will it look right in Gmail and Outlook?", a: "Emolu writes email-safe HTML (the table-based kind email apps expect) with styles inlined, and checks text contrast for you. “Copy for Gmail” pastes it into a draft; Export gives you the HTML." },
@@ -191,6 +233,7 @@ export default function Landing() {
         <nav className="mx-auto flex h-[72px] max-w-6xl items-center justify-between px-5">
           <Link href="/" aria-label="Emolu home"><Logo /></Link>
           <div className="hidden items-center gap-9 font-fun text-[16.5px] font-medium text-ink/70 md:flex">
+            <a href="#why" className="transition hover:text-candy-700">Why Emolu</a>
             <a href="#how" className="transition hover:text-candy-700">How it works</a>
             <a href="#emails" className="transition hover:text-candy-700">Use cases</a>
             <a href="#faq" className="transition hover:text-candy-700">FAQ</a>
@@ -242,6 +285,92 @@ export default function Landing() {
               <Sticker tone="white" r={-8} className="bob absolute -left-16 top-40">🎨 Designed, not templated</Sticker>
               <Sticker tone="blue" r={7} className="bob absolute -right-20 top-72 [animation-delay:1.4s]">🌙 Dark mode</Sticker>
               <Sticker tone="pink" r={-5} className="bob absolute -right-14 bottom-52 [animation-delay:.7s]">✏️ Edit anything</Sticker>
+            </div>
+          </div>
+        </section>
+
+        {/* why Emolu */}
+        <section id="why" className="scroll-mt-20 bg-ocean-50 py-28">
+          <div className="mx-auto max-w-6xl px-5">
+            <Heading kicker="Why Emolu" sub="Emolu does the designer's job, the developer's job and the copywriter's first draft, while you stay in charge of every detail.">
+              Great emails used to take a designer, a developer and <span className="marker">an afternoon</span>.
+            </Heading>
+
+            {/* the usual ways vs Emolu */}
+            <Reveal className="mt-16">
+              <div className="card3d hidden overflow-hidden md:block">
+                <table className="w-full border-collapse text-left">
+                  <caption className="sr-only">How Emolu compares with the usual ways of making an email</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col" className="w-[230px] bg-white px-6 pb-5 pt-10 align-bottom font-fun text-[15px] font-semibold text-ink/50">The usual ways →</th>
+                      {ALTERNATIVES.map((a) => (
+                        <th key={a.name} scope="col" className="px-3 pb-5 pt-10 text-center align-bottom">
+                          <div className="text-[26px] leading-none">{a.emoji}</div>
+                          <div className="mt-2 font-fun text-[15px] font-semibold leading-tight text-ink/70">{a.name}</div>
+                        </th>
+                      ))}
+                      <th scope="col" className="relative w-[150px] bg-candy-50 px-3 pb-5 pt-10 text-center align-bottom">
+                        <span className="absolute left-1/2 top-3 -translate-x-1/2 rotate-[-4deg] whitespace-nowrap rounded-xl border-2 border-b-4 border-candy-700 bg-candy-500 px-2.5 py-0.5 font-fun text-[13px] font-bold text-white">The new way</span>
+                        <Plane size={30} className="mx-auto" />
+                        <div className="mt-2 font-fun text-[18px] font-bold text-candy-700">Emolu</div>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {COMPARE.map((r, ri) => (
+                      <tr key={r.label} className="border-t-2 border-[#F4ECF6]">
+                        <th scope="row" className="bg-white px-6 py-4 font-fun text-[16.5px] font-semibold leading-snug text-ink">{r.label}</th>
+                        {r.marks.map(([m, why], i) => (
+                          <td key={i} className="px-3 py-4 align-top"><MarkCell m={m} why={why} /></td>
+                        ))}
+                        <td className={`bg-candy-50 px-3 py-4 align-top ${ri === COMPARE.length - 1 ? "rounded-b-none" : ""}`}><MarkCell m="yes" emolu /></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {/* phones: one card per point, Emolu first, the usual ways underneath */}
+              <div className="space-y-3 md:hidden">
+                {COMPARE.map((r) => (
+                  <div key={r.label} className="card3d p-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="font-fun text-[17px] font-semibold leading-snug text-ink">{r.label}</span>
+                      <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-candy-50 py-1 pl-2 pr-1 font-fun text-[13px] font-bold text-candy-700">Emolu <span className="grid h-6 w-6 place-items-center rounded-full bg-candy-500 text-[13px] text-white">✓</span></span>
+                    </div>
+                    <div className="mt-3 grid grid-cols-4 gap-1 border-t-2 border-[#F4ECF6] pt-3">
+                      {r.marks.map(([m], i) => (
+                        <div key={i} className="flex flex-col items-center gap-1" title={ALTERNATIVES[i]!.name}>
+                          <span className="text-[16px] leading-none" aria-hidden>{ALTERNATIVES[i]!.emoji}</span>
+                          <span className={`grid h-6 w-6 place-items-center rounded-full font-fun text-[13px] font-bold ${m === "yes" ? "bg-emerald-100 text-emerald-700" : m === "no" ? "bg-zinc-100 text-zinc-400" : "bg-amber-100 text-amber-700"}`}
+                            role="img" aria-label={`${ALTERNATIVES[i]!.name}: ${m === "yes" ? "yes" : m === "no" ? "no" : "partly"}`}>{m === "yes" ? "✓" : m === "no" ? "✕" : "~"}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+                <p className="pt-1 text-center text-[12.5px] text-ink/45">📝 Plain text · 🧱 Builders · 🧑‍🎨 Designer · 💬 AI chat</p>
+              </div>
+            </Reveal>
+
+            {/* who it helps */}
+            <div className="mt-20 text-center font-fun text-[26px] font-semibold text-ink sm:text-[32px]">Where Emolu helps</div>
+            <div className="mt-8 grid gap-6 md:grid-cols-3">
+              {HELPS.map((h, i) => (
+                <Reveal key={h.who} delay={i * 90}>
+                  <div className="card3d flex h-full flex-col p-7 transition duration-300 hover:-translate-y-1 hover:rotate-[-0.6deg]">
+                    <div className="flex items-center gap-3">
+                      <span className="grid h-12 w-12 place-items-center rounded-2xl bg-candy-100 text-[24px]">{h.emoji}</span>
+                      <span className="font-fun text-[15px] font-semibold uppercase tracking-[0.06em] text-candy-700">{h.who}</span>
+                    </div>
+                    <h3 className="mt-5 font-fun text-[25px] font-semibold leading-[1.15] text-ink">{h.title}</h3>
+                    <p className="mt-3 flex-1 text-[16px] leading-relaxed text-ink/65">{h.body}</p>
+                    <div className="mt-6 flex items-start gap-2 self-start rounded-xl bg-zinc-100 px-3 py-2 text-[14px] leading-snug text-zinc-600">
+                      <span aria-hidden>🙅</span><span className="line-through decoration-candy-400 decoration-[1.5px]">{h.instead}</span>
+                    </div>
+                  </div>
+                </Reveal>
+              ))}
             </div>
           </div>
         </section>

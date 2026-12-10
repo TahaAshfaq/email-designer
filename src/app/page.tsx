@@ -282,7 +282,6 @@ export default function Landing() {
             <div className="relative">
               <EmailJourney />
               <div className="hidden xl:block" aria-hidden>
-                <Sticker tone="white" r={-4} className="bob absolute -top-6 left-[42%] z-10">🎨 Designed, not templated</Sticker>
                 <Sticker tone="blue" r={6} className="bob absolute -right-24 top-[46%] z-10 [animation-delay:1.4s]">🌙 Dark mode</Sticker>
                 <Sticker tone="pink" r={-6} className="bob absolute -left-24 bottom-28 z-10 [animation-delay:.7s]">✏️ Edit anything</Sticker>
               </div>

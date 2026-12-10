@@ -126,7 +126,16 @@ export function EmailJourney() {
 
   return (
     <div className="relative">
-      <div className="overflow-hidden rounded-[30px] border-2 border-[#EFE3F3] bg-white shadow-[0_40px_90px_-40px_rgba(197,13,191,.45)]">
+      {/* The promise, slapped onto the card the moment the scanners start. */}
+      <div key={`slap-${round}`} className={`pointer-events-none absolute left-1/2 top-0 z-20 hidden -translate-x-1/2 -translate-y-1/2 sm:block ${phase === "before" ? "slap-wait" : "slap-in"}`} aria-hidden={phase === "before"}>
+        <div className="slap-sticker relative flex items-center gap-2 whitespace-nowrap rounded-2xl border-2 border-b-4 border-ink bg-white px-4 py-2 font-fun text-[16px] font-semibold text-ink shadow-[0_10px_24px_-10px_rgba(29,17,53,.45)]">
+          <span className="slap-hand inline-block text-[22px] leading-none">🖐️</span>
+          We slap your branding, taste &amp; voice over generic text emails
+          {/* impact lines */}
+          {[0, 1, 2, 3, 4, 5].map((i) => <span key={i} className={`slap-line slap-line-${i}`} />)}
+        </div>
+      </div>
+      <div key={`card-${round}`} className={`${phase !== "before" ? "slap-jolt" : ""} overflow-hidden rounded-[30px] border-2 border-[#EFE3F3] bg-white shadow-[0_40px_90px_-40px_rgba(197,13,191,.45)]`}>
         {/* status bar */}
         <div className="flex items-center gap-3 border-b-2 border-[#EFE3F3] bg-candy-50 px-5 py-4 sm:px-7" aria-live="polite">
           <div key={after ? "after" : "before"} className="ej-status min-w-0 flex-1 truncate font-fun text-[18px] font-semibold text-ink sm:text-[21px]">

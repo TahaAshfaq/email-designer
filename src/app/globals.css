@@ -192,3 +192,40 @@ html { scroll-behavior: smooth; }
   .ej-run .ej-plain, .ej-run .ej-scan { animation-duration: 1ms; animation-delay: 0s !important; }
   .ej-status, .ej-dots::after { animation: none; }
 }
+
+/* "We slap your branding…" sticker: slams onto the card when the scan starts. */
+.slap-wait { opacity: 0; }
+.slap-in .slap-sticker { animation: slap-in .75s cubic-bezier(.2,.9,.25,1.25) both; transform-origin: 50% 100%; }
+@keyframes slap-in {
+  0% { opacity: 0; transform: translateY(-70px) scale(1.7) rotate(-14deg); }
+  45% { opacity: 1; transform: translateY(0) scale(.94) rotate(-2deg); }
+  58% { transform: translateY(0) scale(1.08, .86) rotate(-3deg); }
+  72% { transform: scale(.97, 1.04) rotate(-3.5deg); }
+  86% { transform: scale(1.01) rotate(-2.5deg); }
+  100% { opacity: 1; transform: scale(1) rotate(-3deg); }
+}
+.slap-hand { transform-origin: 70% 90%; }
+.slap-in .slap-hand { animation: slap-hand .75s cubic-bezier(.3,1.4,.4,1) both; }
+@keyframes slap-hand {
+  0% { transform: rotate(-70deg) scale(1.4); }
+  40% { transform: rotate(25deg) scale(1.25); }
+  60% { transform: rotate(-8deg) scale(1); }
+  100% { transform: rotate(0) scale(1); }
+}
+/* Impact lines burst out at the moment of contact. */
+.slap-line { position: absolute; width: 14px; height: 3px; border-radius: 3px; background: #F555EA; opacity: 0; }
+.slap-line-0 { left: -18px; top: 30%; transform: rotate(-20deg); }
+.slap-line-1 { left: -20px; top: 60%; transform: rotate(10deg); }
+.slap-line-2 { left: -12px; top: 92%; transform: rotate(35deg); background: #42A7FF; }
+.slap-line-3 { right: -18px; top: 30%; transform: rotate(20deg); }
+.slap-line-4 { right: -20px; top: 60%; transform: rotate(-10deg); background: #42A7FF; }
+.slap-line-5 { right: -12px; top: 92%; transform: rotate(-35deg); }
+.slap-in .slap-line { animation: slap-burst .5s ease-out .3s both; }
+@keyframes slap-burst { 0% { opacity: 0; scale: .3; } 30% { opacity: 1; scale: 1.2; } 100% { opacity: 0; scale: 1; } }
+/* The card takes the hit. */
+.slap-jolt { animation: slap-jolt .4s ease-out .32s both; }
+@keyframes slap-jolt { 0%, 100% { transform: none; } 25% { transform: translateY(5px) rotate(.25deg); } 55% { transform: translateY(-2px) rotate(-.15deg); } 80% { transform: translateY(1px); } }
+@media (prefers-reduced-motion: reduce) {
+  .slap-in .slap-sticker, .slap-in .slap-hand, .slap-in .slap-line, .slap-jolt { animation: none; }
+  .slap-in .slap-sticker { transform: rotate(-3deg); }
+}

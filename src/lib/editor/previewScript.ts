@@ -43,6 +43,9 @@ export function previewInjection(labels: Record<string, string>, selectedId: str
     #aed-pop .rm{background:transparent;color:#dc2626;margin-right:auto;}
     #aed-pop .rm:hover{background:#fef2f2;}
     #aed-pop .hint{font-size:11px;color:#71717a;margin-top:6px;}
+    #aed-pop .up{width:100%;height:34px;border-radius:8px;border:1.5px dashed #c7d2fe;background:#eef2ff;color:#4338ca;font:600 12.5px Inter,system-ui,sans-serif;cursor:pointer;}
+    #aed-pop .up:hover{background:#e0e7ff;} #aed-pop .up:disabled{opacity:.7;cursor:default;}
+    #aed-pop .or{font-size:11px;color:#a1a1aa;text-align:center;margin:8px 0 -2px;}
     [data-aed-link]{cursor:pointer;}
   </style>`;
 
@@ -262,6 +265,23 @@ export function previewInjection(labels: Record<string, string>, selectedId: str
       var hrefPath = el.getAttribute("data-aed-href");
       var has = !!el.getAttribute("data-aed-url");
       openPop(el, has ? "Image" : "Add image", function(){
+        // Upload from the computer (the frame shares the editor's origin, so /api/upload works here).
+        var up = document.createElement("button"); up.type = "button"; up.className = "up"; up.textContent = has ? "Upload a new image" : "Upload an image";
+        var file = document.createElement("input"); file.type = "file"; file.accept = "image/png,image/jpeg,image/gif,image/webp"; file.style.display = "none";
+        var status = document.createElement("div"); status.className = "hint";
+        up.onclick = function(){ file.click(); };
+        file.onchange = function(){
+          var f = file.files && file.files[0]; if (!f) return;
+          up.disabled = true; up.textContent = "Uploading…"; status.textContent = "";
+          var fd = new FormData(); fd.append("file", f);
+          fetch("/api/upload", { method: "POST", body: fd }).then(function(r){ return r.json().then(function(j){ return { ok: r.ok, j: j }; }); }).then(function(res){
+            if (!res.ok || !res.j.url) throw new Error(res.j.error || "Upload failed");
+            post({aed:"set", items: [{path: path, value: res.j.url}]});
+            closePop();
+          }).catch(function(err){ up.disabled = false; up.textContent = "Try again"; status.textContent = err.message; status.style.color = "#dc2626"; });
+        };
+        pop.appendChild(up); pop.appendChild(file); pop.appendChild(status);
+        var or = document.createElement("div"); or.className = "or"; or.textContent = "or paste a link"; pop.appendChild(or);
         var url = field("Image URL", el.getAttribute("data-aed-url"), "https://…/image.jpg");
         var href = hrefPath ? field("Link when clicked (optional)", el.getAttribute("data-aed-hrefval"), "https://") : null;
         return {
@@ -272,7 +292,7 @@ export function previewInjection(labels: Record<string, string>, selectedId: str
           },
           remove: has ? function(){ post({aed:"set", items: [{path: path, value: null}]}); } : null,
           removeLabel: "Remove image",
-          hint: "Use a public image link (PNG or JPG)."
+          hint: "PNG, JPG, GIF or WebP, up to 2 MB."
         };
       });
     }

@@ -103,6 +103,11 @@ export function previewInjection(labels: Record<string, string>, selectedId: str
       node.childNodes.forEach(function(c){
         if (c.nodeType === 3) { out += c.nodeValue.replace(/\\u00a0/g, " "); return; }
         if (c.nodeType !== 1) return;
+        // Styled lists: decoration is skipped, an icon marker is part of its item's text.
+        if (c.hasAttribute("data-aed-skip")) return;
+        if (c.hasAttribute("data-aed-prefix")) { out += c.getAttribute("data-aed-prefix") + " "; return; }
+        if (c.hasAttribute("data-aed-li")) { out += "- " + toMd(c).trim() + "\\n"; return; }
+        if (c.hasAttribute("data-aed-list")) { out += (out && !/\\n\\n$/.test(out) ? "\\n\\n" : "") + toMd(c) + "\\n"; return; }
         var t = c.tagName, inner = toMd(c);
         if (t === "BR") out += "\\n";
         else if (t === "STRONG" || t === "B") out += inner.trim() ? "**" + inner + "**" : inner;

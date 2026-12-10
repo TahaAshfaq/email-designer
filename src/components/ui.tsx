@@ -65,7 +65,10 @@ export function Segmented<T extends string>({
       {options.map((o) => (
         <button
           key={o.value}
+          type="button"
           title={o.title}
+          aria-label={o.title}
+          aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
           className={cx(
             "flex flex-1 items-center justify-center gap-1 rounded-md font-medium transition-all",

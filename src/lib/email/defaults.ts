@@ -67,7 +67,7 @@ export function newSection<T extends SectionType>(type: T, brand: Brand): Sectio
       button: { label: "Get started", url: link.url }, secondaryLink: null, imageUrl: null, imageAlt: null,
     }),
     text: () => ({
-      type: "text", variant: "default", id, ...base, heading: null, imageUrl: null, imageAlt: null,
+      type: "text", variant: "default", id, ...base, heading: null, imageUrl: null, imageAlt: null, listStyle: null,
       body: "Write your message here. Keep paragraphs short.\n\nA second paragraph adds detail.",
     }),
     features: () => ({
@@ -142,10 +142,11 @@ export function normalizeSection(raw: unknown, brand: Brand): Section | null {
   out.align = oneOf(raw.align, ["left", "center"] as const, blank.align as "left");
   out.bgColor = typeof raw.bgColor === "string" && isHex(raw.bgColor) ? raw.bgColor : null;
   out.bgImage = typeof raw.bgImage === "string" && /^https:\/\//.test(raw.bgImage) ? raw.bgImage : null;
+  if (type === "text") out.listStyle = ["bullets", "numbers", "checks", "icons"].includes(raw.listStyle as string) ? raw.listStyle : null;
   out.bgDim = typeof raw.bgDim === "number" && isFinite(raw.bgDim) ? Math.max(0, Math.min(0.9, raw.bgDim)) : null;
 
   for (const [k, def] of Object.entries(blank)) {
-    if (["id", "type", "variant", "background", "padding", "align", "bgColor", "bgImage", "bgDim"].includes(k)) continue;
+    if (["id", "type", "variant", "background", "padding", "align", "bgColor", "bgImage", "bgDim", "listStyle"].includes(k)) continue;
     const v = raw[k];
     if (k === "links") out[k] = links(v);
     else if (k === "button" || k === "secondaryLink") out[k] = link(v) ?? (type === "cta" && k === "button" ? def : null);

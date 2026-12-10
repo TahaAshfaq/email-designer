@@ -459,6 +459,23 @@ export function SectionInspector({ section, doc, brand, dark, onPatch, onMove, o
           </Group>
         )}
 
+        {section.type === "text" && /^\s*(?:[-•*]|\d+[.)])\s+/m.test(section.body) && (
+          <Group title="List">
+            <Row label="Style">
+              <div className="w-[160px]">
+                <Segmented size="sm" value={section.listStyle ?? "bullets"} onChange={(v) => onPatch({ listStyle: v === "bullets" ? null : v })}
+                  options={[
+                    { value: "bullets", label: "•", title: "Bullets" },
+                    { value: "numbers", label: "1.", title: "Numbers" },
+                    { value: "checks", label: "✓", title: "Checks" },
+                    { value: "icons", label: "☺", title: "Icons (each item's emoji)" },
+                  ]} />
+              </div>
+            </Row>
+            {section.listStyle === "icons" && <p className="mt-2 text-[11.5px] leading-relaxed text-zinc-500">Start each item with an emoji to use it as the icon, or ask AI to pick icons.</p>}
+          </Group>
+        )}
+
         {lists.map((f) => {
           const items = (r[f.k] as Record<string, unknown>[]) ?? [];
           return (

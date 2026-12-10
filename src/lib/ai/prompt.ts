@@ -22,7 +22,8 @@ Every section has: id (short unique slug, e.g. "hero-1"), type, variant, backgro
 Types and variants:
 - header {links[]}: "logo-center" | "logo-left" | "logo-left-links" (up to 3 short nav links). The brand name or logo is drawn automatically.
 - hero {eyebrow, headline, subheadline, button, secondaryLink, imageUrl, imageAlt}: "centered" | "left" | "image-top" | "image-bottom" | "split". Headline: 3–9 words. Eyebrow: 1–4 words.
-- text {heading, body, imageUrl, imageAlt}: "default" | "lead" (larger intro paragraph) | "callout" (highlighted box with accent border) | "image-left" / "image-right" (image beside the text; stacks on phones).
+- text {heading, body, imageUrl, imageAlt, listStyle}: "default" | "lead" (larger intro paragraph) | "callout" (highlighted box with accent border) | "image-left" / "image-right" (image beside the text; stacks on phones).
+  Lists in body are lines starting with "- ". listStyle sets their markers: null/"bullets" (•), "numbers" (1, 2, 3 in circles), "checks" (✓ chips), "icons" (each item starts with one fitting emoji, shown in a chip, e.g. "- 🔍 Faster search"). For icons, write the emoji at the start of every item. A list that deserves more weight can also become a features section ("list" with icons, or "numbered").
 - features {heading, intro, items[{icon, title, body}]}: "grid-2" | "grid-3" | "list" | "numbered". icon is a single emoji (or null for numbered). Titles 1–4 words, bodies one sentence.
 - cta {headline, body, button, note}: "banner" (use with background "primary" or "dark") | "card" (tinted box) | "minimal".
 - image {url, alt, caption, link}: "full" | "inset" | "rounded".
@@ -165,6 +166,7 @@ export function editMessage(instruction: string, doc: EmailDoc, brand: Brand, se
 - You may redesign the ${selected ? "selected section" : "email"} freely: change its variant, background ("surface" | "tint" | "primary" | "dark", or a bgColor hex), padding and align; add or remove its optional fields; turn it into a richer section type (e.g. a text section into a "callout", an "image-left" text, features or a quote) keeping its id; or add up to two new sections right after it (new unique ids) such as an "image" section. Keep the user's facts and meaning.
 - "Premium" means: more whitespace ("spacious"), a confident headline, an elegant layout (image beside text, callout, or a single strong statement), restrained color (one deliberate band or tint, not more), and tighter, calmer copy.
 - If an image would help and the user didn't attach one, add the image slot with the URL null (see rule 6).
+- List requests ("numbered", "use icons", "checkmarks", "bullets") on a text section: set its listStyle; for "icons" also start every "- " item with one fitting emoji. Keep the item wording unless asked.
 - Return the full updated EmailDoc.`,
   ]
     .filter(Boolean)

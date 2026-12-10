@@ -59,6 +59,8 @@ export const TextSection = z.object({
   /** Image beside the text in the "image-left" / "image-right" layouts. */
   imageUrl: nstr(),
   imageAlt: nstr(),
+  /** How lists ("- " lines) in the body are marked. null = bullets. */
+  listStyle: z.enum(["bullets", "numbers", "checks", "icons"]).nullable(),
 });
 
 export const FeatureItem = z.object({ icon: nstr(), title: z.string(), body: z.string() });

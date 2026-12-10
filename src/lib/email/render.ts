@@ -61,17 +61,53 @@ function inline(s: string, linkColor: string): string {
     );
 }
 
-/** Markdown-lite: paragraphs, line breaks, "- " bullet lists, **bold**, *italic*, [links](url). */
-function md(text: string, p: Palette, gap = 14): string {
+export type ListStyle = "bullets" | "numbers" | "checks" | "icons";
+
+/** A leading emoji (or symbol) on a list item, used as its icon. */
+const LEAD_ICON = /^(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*|[✓✔→★●◆])\s*/u;
+
+/**
+ * A styled list (numbers, checks or icons) as a table, so it holds up in email apps.
+ * Markers are tagged for the editor: data-aed-skip (decoration) or data-aed-prefix (the icon,
+ * which is part of the item's text) so in-place edits convert back to "- " lines.
+ */
+function styledList(items: string[], style: ListStyle, p: Palette, mb: number, radius: number): string {
+  const rows = items.map((raw, i) => {
+    let text = raw;
+    let marker: string;
+    let tag = "data-aed-skip";
+    // Icon chips are a little larger so the emoji reads.
+    const size = style === "icons" ? 30 : 24;
+    const box = (content: string, bg: string, fg: string, r: string) =>
+      `<div style="width:${size}px;height:${size}px;line-height:${size}px;border-radius:${r};background:${bg};color:${fg};text-align:center;font-size:${style === "icons" ? 16 : 12}px;font-weight:700;">${content}</div>`;
+    if (style === "numbers") marker = box(String(i + 1), p.accentFill, p.onAccent, "50%");
+    else if (style === "checks") marker = box("&#10003;", p.chipBg, p.chipText, radius >= 12 ? "50%" : "6px");
+    else {
+      const m = raw.match(LEAD_ICON);
+      const icon = m ? m[1]! : "•";
+      if (m) { text = raw.slice(m[0].length); tag = `data-aed-prefix="${attr(icon)}"`; }
+      marker = box(esc(icon), p.chipBg, p.chipText, radius >= 12 ? "50%" : "8px");
+    }
+    const last = i === items.length - 1;
+    return `<tr data-aed-li="1"><td valign="top" contenteditable="false" ${tag} style="width:${size}px;padding:0 12px ${last ? 0 : 10}px 0;">${marker}</td><td valign="top" style="padding:${style === "icons" ? 4 : 1}px 0 ${last ? 0 : 10}px 0;">${inline(text, p.accentText)}</td></tr>`;
+  });
+  return `<table role="presentation" data-aed-list="1" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin:0 0 ${mb}px;">${rows.join("")}</table>`;
+}
+
+/** Markdown-lite: paragraphs, line breaks, "- " or "1. " lists, **bold**, *italic*, [links](url). */
+function md(text: string, p: Palette, gap = 14, list?: { style: ListStyle | null; radius: number }): string {
   const paras = text.trim().split(/\n\s*\n/);
   return paras
     .map((para, i) => {
       const lines = para.split("\n");
       const mb = i === paras.length - 1 ? 0 : gap;
-      if (lines.every((l) => /^\s*[-•]\s+/.test(l))) {
-        const items = lines
-          .map((l) => `<li style="margin:0 0 6px;padding-left:2px;">${inline(l.replace(/^\s*[-•]\s+/, ""), p.accentText)}</li>`)
-          .join("");
+      const bullet = /^\s*(?:[-•*]|\d+[.)])\s+/;
+      if (lines.every((l) => bullet.test(l))) {
+        const raw = lines.map((l) => l.replace(bullet, ""));
+        const numbered = lines.every((l) => /^\s*\d+[.)]\s+/.test(l));
+        const style = list?.style ?? (numbered ? "numbers" : null);
+        if (style && style !== "bullets") return styledList(raw, style, p, mb, list?.radius ?? 8);
+        const items = raw.map((t) => `<li style="margin:0 0 6px;padding-left:2px;">${inline(t, p.accentText)}</li>`).join("");
         return `<ul style="margin:0 0 ${mb}px;padding-left:20px;">${items}</ul>`;
       }
       return `<p style="margin:0 0 ${mb}px;">${lines.map((l) => inline(l, p.accentText)).join("<br/>")}</p>`;
@@ -119,8 +155,8 @@ function headingText(ctx: Ctx, p: Palette, path: string, value: string, level: 1
   });
 }
 
-function bodyText(ctx: Ctx, p: Palette, path: string, value: string, align: string, opts: { size?: number; color?: string; pb?: number } = {}) {
-  return text(ed(ctx, path, value, md(value, p)), {
+function bodyText(ctx: Ctx, p: Palette, path: string, value: string, align: string, opts: { size?: number; color?: string; pb?: number; listStyle?: ListStyle | null } = {}) {
+  return text(ed(ctx, path, value, md(value, p, 14, { style: opts.listStyle ?? null, radius: ctx.t.radius })), {
     align,
     color: opts.color ?? p.text,
     "font-family": ctx.t.bodyFont,
@@ -330,14 +366,14 @@ const textSection: R<"text"> = (s, ctx, p) => {
   if (s.variant === "image-left" || s.variant === "image-right") {
     // Image and text side by side (stacked on phones, image first).
     const im = image(ctx, p, `${s.id}.imageUrl`, s.imageUrl, s.imageAlt ?? s.heading ?? "", { height: 220 });
-    const copy = head + bodyText(ctx, p, `${s.id}.body`, s.body, align);
+    const copy = head + bodyText(ctx, p, `${s.id}.body`, s.body, align, { listStyle: s.listStyle });
     const left = s.variant === "image-left";
     const imCol = col(im || "", `width="42%" vertical-align="middle" padding="${left ? "0 14px 0 0" : "0 0 0 14px"}" css-class="aed-gcol"`);
     const txCol = col(copy, `width="58%" vertical-align="middle" padding="${left ? "0 0 0 14px" : "0 14px 0 0"}" css-class="aed-gcol"`);
     return [{ body: left ? imCol + txCol : txCol + imCol }];
   }
   if (s.variant === "callout") {
-    const inner = `${s.heading ? `<div style="font-family:${attr(ctx.t.headingFont)};font-size:17px;font-weight:650;color:${p.heading};margin:0 0 8px;">${ed(ctx, `${s.id}.heading`, s.heading)}</div>` : ""}${ed(ctx, `${s.id}.body`, s.body, md(s.body, p, 10))}`;
+    const inner = `${s.heading ? `<div style="font-family:${attr(ctx.t.headingFont)};font-size:17px;font-weight:650;color:${p.heading};margin:0 0 8px;">${ed(ctx, `${s.id}.heading`, s.heading)}</div>` : ""}${ed(ctx, `${s.id}.body`, s.body, md(s.body, p, 10, { style: s.listStyle, radius: ctx.t.radius }))}`;
     return [{
       body: col(
         text(
@@ -348,7 +384,7 @@ const textSection: R<"text"> = (s, ctx, p) => {
     }];
   }
   const size = s.variant === "lead" ? ctx.t.type.lead : ctx.t.type.body;
-  return [{ body: col(head + bodyText(ctx, p, `${s.id}.body`, s.body, align, { size, color: s.variant === "lead" ? p.heading : p.text })) }];
+  return [{ body: col(head + bodyText(ctx, p, `${s.id}.body`, s.body, align, { size, color: s.variant === "lead" ? p.heading : p.text, listStyle: s.listStyle })) }];
 };
 
 const features: R<"features"> = (s, ctx, p) => {

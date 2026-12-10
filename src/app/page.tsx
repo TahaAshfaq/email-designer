@@ -255,8 +255,9 @@ export default function Landing() {
         <section className="relative isolate min-h-[640px] overflow-hidden sm:aspect-[1918/1049] sm:min-h-[600px] lg:max-h-[860px] lg:w-full">
           <HeroSky />
           <div className="relative z-10 mx-auto max-w-4xl px-5 pt-16 text-center sm:pt-24 lg:pt-28">
-            <h1 className="font-fun text-[46px] font-semibold leading-[1.0] tracking-[-0.02em] text-ink sm:text-[64px] lg:text-[76px]">
-              Emails shouldn&apos;t be{" "}
+            <h1 className="font-fun text-[38px] font-semibold leading-[1.05] tracking-[-0.02em] text-ink sm:text-[52px] lg:text-[60px]">
+              {/* Two balanced lines: "Emails shouldn't be" / "boring as fu**". */}
+              Emails shouldn&apos;t be<br />
               <span className="relative inline-block">
                 <span className="relative z-10">boring</span>
                 <svg className="absolute -bottom-2 left-0 z-0 h-4 w-full sm:-bottom-3 sm:h-5" viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden>

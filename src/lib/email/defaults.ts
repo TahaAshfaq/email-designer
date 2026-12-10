@@ -67,7 +67,7 @@ export function newSection<T extends SectionType>(type: T, brand: Brand): Sectio
       button: { label: "Get started", url: link.url }, secondaryLink: null, imageUrl: null, imageAlt: null,
     }),
     text: () => ({
-      type: "text", variant: "default", id, ...base, heading: null,
+      type: "text", variant: "default", id, ...base, heading: null, imageUrl: null, imageAlt: null,
       body: "Write your message here. Keep paragraphs short.\n\nA second paragraph adds detail.",
     }),
     features: () => ({

@@ -327,6 +327,15 @@ const hero: R<"hero"> = (s, ctx, p) => {
 const textSection: R<"text"> = (s, ctx, p) => {
   const align = s.align;
   const head = s.heading ? headingText(ctx, p, `${s.id}.heading`, s.heading, 2, align, { pb: 12 }) : "";
+  if (s.variant === "image-left" || s.variant === "image-right") {
+    // Image and text side by side (stacked on phones, image first).
+    const im = image(ctx, p, `${s.id}.imageUrl`, s.imageUrl, s.imageAlt ?? s.heading ?? "", { height: 220 });
+    const copy = head + bodyText(ctx, p, `${s.id}.body`, s.body, align);
+    const left = s.variant === "image-left";
+    const imCol = col(im || "", `width="42%" vertical-align="middle" padding="${left ? "0 14px 0 0" : "0 0 0 14px"}" css-class="aed-gcol"`);
+    const txCol = col(copy, `width="58%" vertical-align="middle" padding="${left ? "0 0 0 14px" : "0 14px 0 0"}" css-class="aed-gcol"`);
+    return [{ body: left ? imCol + txCol : txCol + imCol }];
+  }
   if (s.variant === "callout") {
     const inner = `${s.heading ? `<div style="font-family:${attr(ctx.t.headingFont)};font-size:17px;font-weight:650;color:${p.heading};margin:0 0 8px;">${ed(ctx, `${s.id}.heading`, s.heading)}</div>` : ""}${ed(ctx, `${s.id}.body`, s.body, md(s.body, p, 10))}`;
     return [{

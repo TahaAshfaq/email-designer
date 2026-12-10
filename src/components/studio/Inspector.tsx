@@ -212,6 +212,8 @@ function VariantThumb({ type, variant, brand }: { type: Section["type"]; variant
       case "header:logo-left-links": return <div className="flex w-full items-center justify-between"><Bar w="30%" h={4} c={DK} /><div className="flex gap-1"><Bar w="12px" /><Bar w="12px" /><Bar w="12px" /></div></div>;
       case "text:default": return col("start", <><Bar w="40%" h={3} c={DK} /><Bar w="92%" /><Bar w="84%" /><Bar w="60%" /></>);
       case "text:lead": return col("start", <><Bar w="92%" h={4} c={DK} /><Bar w="70%" h={4} c={DK} /></>);
+      case "text:image-left": return <div className="flex w-full items-center gap-1.5"><Img w="40%" h={22} />{col("start", <><Bar w="70%" h={3} c={DK} /><Bar w="90%" /><Bar w="75%" /></>)}</div>;
+      case "text:image-right": return <div className="flex w-full items-center gap-1.5">{col("start", <><Bar w="70%" h={3} c={DK} /><Bar w="90%" /><Bar w="75%" /></>)}<Img w="40%" h={22} /></div>;
       case "text:callout": return <div className="w-full rounded-[2px] bg-zinc-200/70 py-1 pl-1.5" style={{ borderLeft: `2px solid ${brand}` }}>{col("start", <><Bar w="40%" c={DK} /><Bar w="85%" /><Bar w="65%" /></>)}</div>;
       case "features:grid-2": case "features:grid-3": {
         const n = variant === "grid-2" ? 2 : 3;

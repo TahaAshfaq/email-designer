@@ -100,6 +100,20 @@ function countChanged(a: EmailDoc, b: EmailDoc): number {
   return n;
 }
 
+/** Empty image slots (shown as "Add image" in the editor) that an AI edit added. */
+function imageSpots(d: EmailDoc): string[] {
+  return d.sections.flatMap((s) => {
+    if (s.type === "image" && !s.url) return [s.id];
+    if (s.type === "text" && (s.variant === "image-left" || s.variant === "image-right") && !s.imageUrl) return [s.id];
+    if (s.type === "hero" && ["image-top", "image-bottom", "split"].includes(s.variant) && !s.imageUrl) return [s.id];
+    return [];
+  });
+}
+function newImageSpots(before: EmailDoc, after: EmailDoc): number {
+  const had = new Set(imageSpots(before));
+  return imageSpots(after).filter((id) => !had.has(id)).length;
+}
+
 export function Studio() {
   const [brand, setBrand] = useState<Brand>(DEFAULT_BRAND);
   const [hist, setHist] = useState<{ past: EmailDoc[]; present: EmailDoc | null; future: EmailDoc[] }>({ past: [], present: null, future: [] });
@@ -290,8 +304,14 @@ export function Studio() {
       const r = await api<{ doc: EmailDoc }>("/api/generate", { mode: "edit", brand, doc, instruction, selectedId, attachments });
       const n = countChanged(doc, r.doc);
       commit(r.doc);
-      if (selectedId && !r.doc.sections.some((s) => s.id === selectedId)) setSelectedId(null);
-      setTurns((t) => [...t, { role: "ai", text: n ? `Done — updated ${n} ${n === 1 ? "part" : "parts"} of the email. Undo with ⌘Z if you don’t like it.` : "I didn’t find anything to change for that. Try being more specific?" }]);
+      // If the AI replaced the selected section, select what took its place.
+      if (selectedId && !r.doc.sections.some((s) => s.id === selectedId)) {
+        const oldIds = new Set(doc.sections.map((s) => s.id));
+        setSelectedId(r.doc.sections.find((s) => !oldIds.has(s.id))?.id ?? null);
+      }
+      const spots = newImageSpots(doc, r.doc);
+      const spotNote = spots ? ` I left ${spots === 1 ? "a spot" : `${spots} spots`} for ${spots === 1 ? "an image" : "images"}: click “Add image” in the email to add yours.` : "";
+      setTurns((t) => [...t, { role: "ai", text: n ? `Done — updated ${n} ${n === 1 ? "part" : "parts"} of the email.${spotNote} Undo with ⌘Z if you don’t like it.` : "I didn’t find anything to change for that. Try being more specific?" }]);
     } catch (e) {
       setTurns((t) => [...t, { role: "ai", text: (e as Error).message, error: true }]);
     } finally {

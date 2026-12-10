@@ -52,10 +52,13 @@ export const HeroSection = z.object({
 
 export const TextSection = z.object({
   type: z.literal("text"),
-  variant: z.enum(["default", "lead", "callout"]),
+  variant: z.enum(["default", "lead", "callout", "image-left", "image-right"]),
   ...common,
   heading: nstr(),
   body: z.string(),
+  /** Image beside the text in the "image-left" / "image-right" layouts. */
+  imageUrl: nstr(),
+  imageAlt: nstr(),
 });
 
 export const FeatureItem = z.object({ icon: nstr(), title: z.string(), body: z.string() });

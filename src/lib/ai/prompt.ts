@@ -22,7 +22,7 @@ Every section has: id (short unique slug, e.g. "hero-1"), type, variant, backgro
 Types and variants:
 - header {links[]}: "logo-center" | "logo-left" | "logo-left-links" (up to 3 short nav links). The brand name or logo is drawn automatically.
 - hero {eyebrow, headline, subheadline, button, secondaryLink, imageUrl, imageAlt}: "centered" | "left" | "image-top" | "image-bottom" | "split". Headline: 3–9 words. Eyebrow: 1–4 words.
-- text {heading, body}: "default" | "lead" (larger intro paragraph) | "callout" (highlighted box with accent border).
+- text {heading, body, imageUrl, imageAlt}: "default" | "lead" (larger intro paragraph) | "callout" (highlighted box with accent border) | "image-left" / "image-right" (image beside the text; stacks on phones).
 - features {heading, intro, items[{icon, title, body}]}: "grid-2" | "grid-3" | "list" | "numbered". icon is a single emoji (or null for numbered). Titles 1–4 words, bodies one sentence.
 - cta {headline, body, button, note}: "banner" (use with background "primary" or "dark") | "card" (tinted box) | "minimal".
 - image {url, alt, caption, link}: "full" | "inset" | "rounded".
@@ -66,7 +66,7 @@ Body text supports light markdown: blank line between paragraphs, "- " bullet li
 3. Rhythm: alternate backgrounds deliberately. Use at most one "primary" or "dark" band, usually the hero or the final CTA banner. Use "tint" for one supporting band at most. Most sections are "surface".
 4. Hierarchy: the headline states the benefit, not the feature. Subheadline adds the "why now". Never repeat the same idea in two sections.
 5. Copy: specific, concrete, plain words. No hype ("revolutionary", "game-changing", "unlock", "elevate", "seamless"), no exclamation marks in headlines, no emoji in headlines. Active voice. Short sentences. Use real-sounding specifics from the user's content; never invent statistics, prices, dates, customer names or quotes. If the user gave none, leave stats/quote sections out rather than making numbers up.
-6. Images: only set imageUrl/url if the user supplied an image URL. Otherwise use null, and prefer layouts that look great without images (typography, color bands, icons).
+6. Images: only use image URLs the user supplied (attachments or URLs already in the email); never invent one. When generating from scratch without images, prefer layouts that look great without them. When the user asks for an image or a more visual design and none was supplied, still add the image slot (an image layout or "image" section) with the URL set to null: the editor shows an "Add image" spot there for the user to fill.
 7. Links: use URLs the user gave. Otherwise use the brand website.
 8. Footer: marketing emails need a footer with the company name, address and unsubscribe label. Personal 1:1 emails do not.
 9. Match the brand voice exactly. Write in the language the user writes in.`;
@@ -148,16 +148,24 @@ How to use attachments:
 }
 
 export function editMessage(instruction: string, doc: EmailDoc, brand: Brand, selectedId: string | null, attachments: EditAttachment[] = []): string {
+  const selected = selectedId ? doc.sections.find((s) => s.id === selectedId) : null;
   return [
     `<brand>Name: ${brand.name}. Voice: ${brand.voice}. Website: ${brand.website ?? "none"}</brand>`,
     `<current_email>`,
     JSON.stringify(doc),
     `</current_email>`,
-    selectedId ? `The user has the section with id "${selectedId}" selected. Unless the instruction clearly concerns the whole email, change only that section.` : "",
+    selected
+      ? `<selection>The user selected the ${selected.type} section with id "${selected.id}". Apply the instruction to that section unless it clearly concerns the whole email. Leave every other section exactly as it is (same ids, same copy).</selection>`
+      : "",
     attachmentsBlock(attachments),
     `<instruction>${instruction}</instruction>`,
     ``,
-    `Return the full updated EmailDoc. Change only what the instruction requires; keep every other section, its id and its copy exactly as it is.`,
+    `How to edit:
+- Read the intent. Copy requests ("shorter", "rewrite", "punchier", "friendlier") change words. Design requests ("premium", "modern", "more visual", "make it pop", "redesign", "add an image", "more engaging") change the DESIGN, not just the words: you MUST change at least two of variant, background, padding and align, and add structure (a heading, an image slot, a richer section type) where it helps. Rewording alone is not an acceptable answer to a design request.
+- You may redesign the ${selected ? "selected section" : "email"} freely: change its variant, background ("surface" | "tint" | "primary" | "dark", or a bgColor hex), padding and align; add or remove its optional fields; turn it into a richer section type (e.g. a text section into a "callout", an "image-left" text, features or a quote) keeping its id; or add up to two new sections right after it (new unique ids) such as an "image" section. Keep the user's facts and meaning.
+- "Premium" means: more whitespace ("spacious"), a confident headline, an elegant layout (image beside text, callout, or a single strong statement), restrained color (one deliberate band or tint, not more), and tighter, calmer copy.
+- If an image would help and the user didn't attach one, add the image slot with the URL null (see rule 6).
+- Return the full updated EmailDoc.`,
   ]
     .filter(Boolean)
     .join("\n");

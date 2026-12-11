@@ -17,7 +17,10 @@ import { BrandDialog } from "./BrandDialog";
 import { TopBar } from "./TopBar";
 import { ConfirmRunDialog, PendingRun } from "./ConfirmRunDialog";
 import { Canvas, Device } from "./Canvas";
-import { Composer, ComposerInput } from "./Composer";
+import { Composer, ComposerInput, TemplateGallery } from "./Composer";
+import { StartChooser, StartKind } from "@/components/onboarding/StartChooser";
+import { fetchMe, loadProfile } from "@/lib/onboarding/profile";
+import { useRouter } from "next/navigation";
 import { SectionInspector, ThemeInspector } from "./Inspector";
 import { AiPanel, ChatTurn, Outline } from "./Sidebar";
 import type { AttachmentRef } from "@/lib/editor/attachments";
@@ -141,6 +144,8 @@ export function Studio() {
   const [renderTick, setRenderTick] = useState(0);
   const [pendingRun, setPendingRun] = useState<PendingRun | null>(null);
   const [projectName, setProjectName] = useState("");
+  const [start, setStart] = useState<StartKind | "choose">("choose");
+  const router = useRouter();
   const [aiInfo, setAiInfo] = useState<{ label: string; estimate: { generate: string; edit: string } } | null>(null);
   useEffect(() => {
     fetch("/api/generate").then((r) => r.json()).then(setAiInfo).catch(() => {});
@@ -160,10 +165,24 @@ export function Studio() {
       const parsedBrand = b ? normalizeBrand(JSON.parse(b)) : DEFAULT_BRAND;
       setBrand(parsedBrand);
       setProjectName(localStorage.getItem(LS_NAME) ?? "");
-      const d = localStorage.getItem(LS_DOC);
-      if (d) setHist({ past: [], present: normalizeDoc(JSON.parse(d), parsedBrand), future: [] });
+      // ?start=paste|prompt|templates (from onboarding) begins a new email that way.
+      const q = new URLSearchParams(location.search).get("start");
+      if (q === "paste" || q === "prompt" || q === "templates") {
+        setStart(q);
+        history.replaceState(null, "", "/app");
+      } else {
+        const d = localStorage.getItem(LS_DOC);
+        if (d) setHist({ past: [], present: normalizeDoc(JSON.parse(d), parsedBrand), future: [] });
+      }
     } catch {}
     setHydrated(true);
+    // Signed in and onboarded? Otherwise send them through sign-up / onboarding first.
+    fetchMe().then((me) => {
+      if (!me.user) { router.replace("/signup"); return; }
+      const p = loadProfile();
+      if (!p?.onboarded || p.user !== me.user.sub) router.replace("/onboarding");
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => { if (hydrated) localStorage.setItem(LS_BRAND, JSON.stringify(brand)); }, [brand, hydrated]);
   useEffect(() => { if (hydrated) localStorage.setItem(LS_NAME, projectName); }, [projectName, hydrated]);
@@ -368,8 +387,8 @@ export function Studio() {
 
   return (
     <div className={cx("relative flex h-full flex-col", editorVisible ? "canvas-dots" : "bg-[#fafafa]")}>
-      {/* top bar */}
-      <TopBar
+      {/* top bar (the editor only; the start screens have none) */}
+      {editorVisible && <TopBar
         className={editorVisible ? "absolute left-3 right-3 top-3" : "relative mx-3 mt-3"}
         hasDoc={!!doc}
         device={device}
@@ -383,12 +402,12 @@ export function Studio() {
         }}
         projectName={projectName}
         onRename={setProjectName}
-        onNew={() => { if (!doc || confirm("Start a new email? The current one will be cleared.")) { replaceDoc(null); setTurns([]); setSelectedId(null); setError(null); setProjectName(""); } }}
+        onNew={() => { if (!doc || confirm("Start a new email? The current one will be cleared.")) { replaceDoc(null); setTurns([]); setSelectedId(null); setError(null); setProjectName(""); setStart("choose"); } }}
         onBranding={() => setBrandOpen(true)}
         onCopyGmail={async () => { try { await copyForGmail(); return true; } catch { flash("Couldn’t access the clipboard"); return false; } }}
         onCopyHtml={() => { copyHtml().catch(() => flash("Couldn’t access the clipboard")); }}
         onDownload={() => { download(); }}
-      />
+      />}
 
       {error && (
         <div className={cx("z-40 flex items-center justify-between gap-3 rounded-xl border border-red-100 bg-red-50 px-4 py-2 text-[13px] text-red-700 shadow-sm", editorVisible ? "absolute left-1/2 top-[72px] max-w-[560px] -translate-x-1/2" : "mx-3 mt-3")}>
@@ -399,7 +418,21 @@ export function Studio() {
 
       {!editorVisible ? (
         <main className="relative flex-1 overflow-hidden">
-          <Composer brand={brand} busy={!!busy} onGenerate={generate} onTemplate={onTemplate} />
+          {start === "templates" ? (
+            <TemplateGallery brand={brand} onTemplate={onTemplate} onBack={() => setStart("choose")} />
+          ) : start === "paste" || start === "prompt" ? (
+            <Composer key={start} brand={brand} busy={!!busy} mode={start} onGenerate={generate} onBack={() => setStart("choose")} />
+          ) : (
+            <div className="scrollbar-thin h-full overflow-y-auto bg-[linear-gradient(180deg,#FFF4FE_0%,#FFFFFF_60%,#F1FDFF_100%)]">
+              <div className="mx-auto max-w-[1040px] px-6 pb-20 pt-16">
+                <div className="ob-step text-center">
+                  <h1 className="font-fun text-[40px] font-semibold leading-tight text-ink">How do you want to start?</h1>
+                  <p className="mt-2 text-[16px] text-ink/60">Every email comes out in your brand, ready to edit.</p>
+                </div>
+                <div className="mt-10"><StartChooser onPick={setStart} /></div>
+              </div>
+            </div>
+          )}
         </main>
       ) : (
         <main className="absolute inset-0">

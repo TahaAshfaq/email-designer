@@ -1,0 +1,101 @@
+import { NextResponse } from "next/server";
+import { FONTS } from "@/lib/email/fonts";
+import { fetchPublic, findLogo, siteName } from "@/lib/web/fetchPage";
+
+/**
+ * Read a website's branding: its name, logo, colours (theme colour, brand-named CSS variables,
+ * the most-used saturated colours) and fonts (Google Fonts links, font-family rules), mapped to
+ * Emolu's brand settings. Heuristic and free; the user confirms or edits the result.
+ */
+type RGB = [number, number, number];
+const hex = (c: RGB) => "#" + c.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("").toUpperCase();
+function parseColor(s: string): RGB | null {
+  s = s.trim().toLowerCase();
+  let m = s.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/);
+  if (m) {
+    const h = m[1]!.length === 3 ? m[1]!.split("").map((c) => c + c).join("") : m[1]!;
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+  }
+  m = s.match(/^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/);
+  if (m) return [+m[1]!, +m[2]!, +m[3]!];
+  return null;
+}
+function hsl([r, g, b]: RGB) {
+  const [R, G, B] = [r / 255, g / 255, b / 255];
+  const max = Math.max(R, G, B), min = Math.min(R, G, B), l = (max + min) / 2;
+  const d = max - min;
+  const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+  let h = 0;
+  if (d) h = max === R ? ((G - B) / d) % 6 : max === G ? (B - R) / d + 2 : (R - G) / d + 4;
+  return { h: (h * 60 + 360) % 360, s, l };
+}
+const brandy = (c: RGB) => { const { s, l } = hsl(c); return s > 0.35 && l > 0.18 && l < 0.82; };
+const hueGap = (a: RGB, b: RGB) => { const d = Math.abs(hsl(a).h - hsl(b).h); return Math.min(d, 360 - d); };
+
+export async function GET(req: Request) {
+  const raw = (new URL(req.url).searchParams.get("url") ?? "").trim();
+  if (!raw) return NextResponse.json({ error: "Add your website first." }, { status: 400 });
+  let page: Awaited<ReturnType<typeof fetchPublic>>;
+  try {
+    page = await fetchPublic(raw);
+  } catch (e) {
+    return NextResponse.json({ error: (e as Error).message }, { status: 422 });
+  }
+  const { url, text: html } = page;
+
+  // Styles: inline <style> blocks + up to three same-site stylesheets.
+  let css = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1]).join("\n");
+  const sheets = [...html.matchAll(/<link\b[^>]*rel=["']stylesheet["'][^>]*>/gi)]
+    .map((m) => m[0].match(/href=["']([^"']+)["']/i)?.[1])
+    .filter((h): h is string => !!h)
+    .map((h) => new URL(h, url))
+    .filter((u) => u.hostname === url.hostname || u.hostname.endsWith(`.${url.hostname.replace(/^www\./, "")}`))
+    .slice(0, 3);
+  for (const s of sheets) {
+    try { css += "\n" + (await fetchPublic(s.toString(), { timeoutMs: 4000, maxBytes: 600_000, accept: "text/css,*/*" })).text; } catch {}
+  }
+  const inline = [...html.matchAll(/style=["']([^"']+)["']/gi)].map((m) => m[1]).join(";");
+  const all = css + ";" + inline;
+
+  // Colours
+  const theme = parseColor(html.match(/<meta[^>]+name=["']theme-color["'][^>]+content=["']([^"']+)["']/i)?.[1] ?? "");
+  const named = [...all.matchAll(/--[\w-]*(?:primary|brand|accent|main)[\w-]*\s*:\s*(#[0-9a-f]{3,6}\b|rgba?\([^)]+\))/gi)].map((m) => parseColor(m[1]!)).filter((c): c is RGB => !!c && brandy(c));
+  const counts = new Map<string, { c: RGB; n: number }>();
+  for (const m of all.matchAll(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b|rgba?\(\s*\d+[,\s]+\d+[,\s]+\d+[^)]*\)/gi)) {
+    const c = parseColor(m[0]);
+    if (!c) continue;
+    const k = hex(c);
+    counts.set(k, { c, n: (counts.get(k)?.n ?? 0) + 1 });
+  }
+  const ranked = [...counts.values()].sort((a, b) => b.n - a.n);
+  const saturated = ranked.filter((x) => brandy(x.c)).map((x) => x.c);
+  const candidates = [...(theme && brandy(theme) ? [theme] : []), ...named, ...saturated];
+  const picks: RGB[] = [];
+  for (const c of candidates) if (picks.every((p) => hueGap(p, c) > 28)) picks.push(c);
+  const darks = ranked.filter((x) => hsl(x.c).l < 0.25 && hsl(x.c).s < 0.5).map((x) => x.c);
+  const lights = ranked.filter((x) => { const { l, s } = hsl(x.c); return l > 0.93 && l < 0.995 && s < 0.6; }).map((x) => x.c);
+
+  // Fonts: Google Fonts links first, then font-family rules; matched to Emolu's font list.
+  const famNames = [
+    ...[...html.matchAll(/fonts\.googleapis\.com\/css2?\?([^"'>]+)/gi)].flatMap((m) => [...m[1]!.matchAll(/family=([^:&]+)/g)].map((f) => decodeURIComponent(f[1]!.replace(/\+/g, " ")))),
+    ...[...all.matchAll(/font-family\s*:\s*([^;}]+)/gi)].flatMap((m) => m[1]!.split(",").map((f) => f.trim().replace(/^["']|["']$/g, ""))),
+  ];
+  const fontIds: string[] = [];
+  for (const f of famNames) {
+    const hit = FONTS.find((x) => x.name.toLowerCase() === f.toLowerCase());
+    if (hit && !fontIds.includes(hit.id)) fontIds.push(hit.id);
+  }
+
+  return NextResponse.json({
+    name: siteName(html, url.hostname),
+    website: `${url.protocol}//${url.hostname}`,
+    logoUrl: findLogo(html, url),
+    primaryColor: picks[0] ? hex(picks[0]) : null,
+    secondaryColor: picks[1] ? hex(picks[1]) : null,
+    accentColor: picks[2] ? hex(picks[2]) : null,
+    inkColor: darks[0] ? hex(darks[0]) : null,
+    canvasColor: lights[0] ? hex(lights[0]) : null,
+    headingFont: fontIds[0] ?? null,
+    bodyFont: fontIds[1] ?? fontIds[0] ?? null,
+  }, { headers: { "cache-control": "public, max-age=3600" } });
+}

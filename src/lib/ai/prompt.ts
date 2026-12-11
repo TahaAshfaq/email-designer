@@ -78,6 +78,7 @@ export interface GenerateInput {
   audience: string | null;
   tone: string | null;
   content: string | null;
+  lockText?: boolean;
 }
 
 export function userMessage(input: GenerateInput, brand: Brand): string {
@@ -96,10 +97,14 @@ export function userMessage(input: GenerateInput, brand: Brand): string {
     input.emailType ? `Email type: ${input.emailType}` : "",
     input.audience ? `Audience: ${input.audience}` : "",
     input.tone ? `Tone: ${input.tone}` : "",
-    input.content ? `Key content and facts to use (use these, don't invent others):\n${input.content}` : "",
+    input.content && input.lockText
+      ? `<locked_text>\n${input.content}\n</locked_text>\nThe user's email text above is FINAL. Use it word for word: split it into sections and choose layouts, backgrounds, headings and a button for its existing call to action, but do not add, remove, reword, shorten or reorder any words. Every sentence must appear exactly once, in order. Headings, eyebrows and button labels must be taken verbatim from the text (e.g. a short opening line can become the headline). Set optional text fields you can't fill from the text to null. Footer: use only the brand name/address, no invented notes.`
+      : input.content
+        ? `Email text from the user (base the email on it, keep its meaning, facts and most of its wording; you may lightly edit wording to fit the design, e.g. a shorter headline or button label):\n${input.content}`
+        : "",
     `</request>`,
     ``,
-    `Design the complete email now.`,
+    input.lockText ? `Design the complete email now, without changing a single word of the locked text.` : `Design the complete email now.`,
   ];
   return lines.filter((l) => l !== "").join("\n");
 }

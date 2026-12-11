@@ -20,6 +20,8 @@ const Body = z.discriminatedUnion("mode", [
       audience: z.string().nullable(),
       tone: z.string().nullable(),
       content: z.string().max(8000).nullable(),
+      /** Pasted email whose words must not change: only the design is Emolu's. */
+      lockText: z.boolean().default(false),
     }),
   }),
   z.object({

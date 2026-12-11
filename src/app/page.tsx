@@ -13,7 +13,8 @@ export const metadata: Metadata = {
   description: "Emolu turns plain words into beautifully designed, on-brand emails you can edit in place and paste straight into Gmail.",
 };
 
-const APP = "/app";
+// New visitors sign up first; signed-in users are sent on to onboarding or the editor.
+const APP = "/signup";
 
 // ---------- small pieces ----------
 
@@ -245,7 +246,7 @@ export default function Landing() {
             <a href="#faq" className="transition hover:text-candy-700">FAQs</a>
             <a href="#pricing" className="transition hover:text-candy-700">Pricing</a>
           </div>
-          {/* No accounts yet: Login opens the editor for now. */}
+          {/* Login and sign-up share one page: Google decides. */}
           <Link href={APP} className="pill-press pill-export pill-solo rounded-full px-6 py-2 font-display text-[15px] font-medium text-ink">Login</Link>
         </nav>
       </header>

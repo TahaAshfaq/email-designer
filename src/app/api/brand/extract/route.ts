@@ -29,7 +29,9 @@ function hsl([r, g, b]: RGB) {
   if (d) h = max === R ? ((G - B) / d) % 6 : max === G ? (B - R) / d + 2 : (R - G) / d + 4;
   return { h: (h * 60 + 360) % 360, s, l };
 }
-const brandy = (c: RGB) => { const { s, l } = hsl(c); return s > 0.35 && l > 0.18 && l < 0.82; };
+// Pure "neon" primaries (#FFFF00, #00FFFF…) are usually highlights or debug colours, not a brand.
+const neon = ([r, g, b]: RGB) => [r, g, b].every((v) => v === 0 || v === 255);
+const brandy = (c: RGB) => { const { s, l } = hsl(c); return !neon(c) && s > 0.35 && l > 0.18 && l < 0.82; };
 const hueGap = (a: RGB, b: RGB) => { const d = Math.abs(hsl(a).h - hsl(b).h); return Math.min(d, 360 - d); };
 
 export async function GET(req: Request) {
@@ -48,9 +50,9 @@ export async function GET(req: Request) {
   const sheets = [...html.matchAll(/<link\b[^>]*rel=["']stylesheet["'][^>]*>/gi)]
     .map((m) => m[0].match(/href=["']([^"']+)["']/i)?.[1])
     .filter((h): h is string => !!h)
-    .map((h) => new URL(h, url))
-    .filter((u) => u.hostname === url.hostname || u.hostname.endsWith(`.${url.hostname.replace(/^www\./, "")}`))
-    .slice(0, 3);
+    .map((h) => new URL(h.replace(/&amp;/g, "&"), url))
+    .filter((u) => !/fonts\.googleapis\.com/.test(u.hostname))
+    .slice(0, 4);
   for (const s of sheets) {
     try { css += "\n" + (await fetchPublic(s.toString(), { timeoutMs: 4000, maxBytes: 600_000, accept: "text/css,*/*" })).text; } catch {}
   }
@@ -61,11 +63,13 @@ export async function GET(req: Request) {
   const theme = parseColor(html.match(/<meta[^>]+name=["']theme-color["'][^>]+content=["']([^"']+)["']/i)?.[1] ?? "");
   const named = [...all.matchAll(/--[\w-]*(?:primary|brand|accent|main)[\w-]*\s*:\s*(#[0-9a-f]{3,6}\b|rgba?\([^)]+\))/gi)].map((m) => parseColor(m[1]!)).filter((c): c is RGB => !!c && brandy(c));
   const counts = new Map<string, { c: RGB; n: number }>();
-  for (const m of all.matchAll(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b|rgba?\(\s*\d+[,\s]+\d+[,\s]+\d+[^)]*\)/gi)) {
-    const c = parseColor(m[0]);
+  for (const m of all.matchAll(/([\w-]+)\s*:\s*[^;{}]*?(#[0-9a-f]{6}\b|#[0-9a-f]{3}\b|rgba?\(\s*\d+[,\s]+\d+[,\s]+\d+[^)]*\))/gi)) {
+    const c = parseColor(m[2]!);
     if (!c) continue;
+    // Colours that fill things (buttons, bands, borders) say more about a brand than text colours.
+    const w = /background|fill|border|outline|--/i.test(m[1]!) ? 3 : 1;
     const k = hex(c);
-    counts.set(k, { c, n: (counts.get(k)?.n ?? 0) + 1 });
+    counts.set(k, { c, n: (counts.get(k)?.n ?? 0) + w });
   }
   const ranked = [...counts.values()].sort((a, b) => b.n - a.n);
   const saturated = ranked.filter((x) => brandy(x.c)).map((x) => x.c);

@@ -65,7 +65,7 @@ export function findLogo(html: string, base: URL): string {
     .map((t) => ({ href: attr(t, "href"), size: Number(attr(t, "sizes")?.split("x")[0] ?? 0), apple: /apple-touch-icon/i.test(t) }))
     .filter((x) => x.href && !/\.svg(\?|$)/i.test(x.href) && !/^data:/i.test(x.href))
     .sort((a, b) => Number(b.apple) - Number(a.apple) || b.size - a.size);
-  if (icons[0]?.href) return new URL(icons[0].href, base).toString().replace(/^http:/, "https:");
+  if (icons[0]?.href) return new URL(decode(icons[0].href), base).toString().replace(/^http:/, "https:");
   return `https://www.google.com/s2/favicons?domain=${base.hostname}&sz=128`;
 }
 

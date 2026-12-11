@@ -323,9 +323,12 @@ export function extractBrand(html: string, externalCss: string[], opts: { debug?
     }
     return [...n.values()].sort((a, b) => b.n - a.n)[0]?.c ?? null;
   };
-  const lightBg = bg(false) ?? usage(/^background(-color)?$/, (c) => isLightBg(c) && hex(c) !== "#FFFFFF");
+  // Fallback page background: a light, near-neutral colour only (not a tinted card or badge).
+  const lightBg = bg(false) ?? usage(/^background(-color)?$/, (c) => isLightBg(c) && hsl(c).s < 0.25 && hex(c) !== "#FFFFFF");
   const lightFg = fg(false) ?? usage(/^color$/, (c) => hsl(c).l < 0.3 && hsl(c).s < 0.4);
-  const darkFirst = lightBg ? isDarkBg(lightBg) : !!themeLight && isDarkBg(themeLight);
+  // theme-color is often just the header's colour, so it only means "dark-first" for sites without a dark theme.
+  const hasDarkTheme = rules.some((r) => r.dark);
+  const darkFirst = lightBg ? isDarkBg(lightBg) : !hasDarkTheme && !!themeLight && isDarkBg(themeLight);
   // Monochrome brands (black buttons, no colour): use the text colour as the primary.
   const strongest = [...scores.values()].sort((a, b) => b.n - a.n)[0]?.n ?? 0;
   const mono = strongest < 3 && !buttons.length && !(themeLight && brandy(themeLight));
@@ -348,11 +351,13 @@ export function extractBrand(html: string, externalCss: string[], opts: { debug?
     const darkPicks = pick([namedVars(vars.dark, /^--(?:[\w-]*-)?(primary|brand)(-?(color|500|400|base|default))?$/i), lightPicks]);
     const surfaceVar = [...vars.dark.entries()].find(([k]) => /^--(?:[\w-]*-)?(card|surface|panel|elevated)(-bg|-background)?$/i.test(k));
     const surface = surfaceVar ? parseColor(resolve(surfaceVar[1], vars.dark)) : null;
+    // Monochrome brands invert in dark mode: the light text colour becomes the primary.
+    const darkInk = hsl(ink).l > 0.6 ? hex(ink) : "#EDEDF0";
     dark = {
-      primaryColor: darkPicks[0] ? hex(darkPicks[0]) : light.primaryColor,
+      primaryColor: mono ? darkInk : darkPicks[0] ? hex(darkPicks[0]) : light.primaryColor,
       secondaryColor: darkPicks[1] ? hex(darkPicks[1]) : light.secondaryColor,
       accentColor: darkPicks[2] ? hex(darkPicks[2]) : light.accentColor,
-      inkColor: hsl(ink).l > 0.6 ? hex(ink) : "#EDEDF0",
+      inkColor: darkInk,
       canvasColor: hex(canvas),
       surfaceColor: hex(surface && isDarkBg(surface) && hex(surface) !== hex(canvas) ? surface : mix(canvas, [255, 255, 255], 0.06)),
     };

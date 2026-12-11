@@ -142,6 +142,9 @@ export function parseCss(cssText: string): { rules: Rule[]; fontFaces: string[] 
   return { rules, fontFaces };
 }
 
+/** Tailwind's built-in palette (--color-red-500…) and internals (--tw-*): defined on every Tailwind site, not brand colours. */
+const TW_PALETTE = /^--(tw-|color-(slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d+$)/;
+const ICON_FONT = /icon|awesome|material|symbol|emoji|glyph|fallback/i;
 const ROOTISH = /(^|,)\s*(:root|html|body|:host|\*|\.dark|\.light|\[data-theme[^\]]*\]|html\.[\w-]+|:root\.[\w-]+|:root\[[^\]]+\]|html\[[^\]]+\]|body\.[\w-]+)\s*(?=,|$)/i;
 const PAGE = /(^|,)\s*(html|body|:root)\s*(?=,|$)/i;
 
@@ -154,6 +157,7 @@ function varMaps(rules: Rule[]) {
   for (const r of rules) {
     for (const [k, v] of r.decls) {
       if (!k.startsWith("--")) continue;
+      if (TW_PALETTE.test(k)) continue;
       if (!r.dark && !anywhere.has(k)) anywhere.set(k, v);
       if (ROOTISH.test(r.selector)) (r.dark ? dark : light).set(k, v);
     }
@@ -184,7 +188,10 @@ function familyCandidates(token: string): string[] {
   if (next) { if (/_Fallback$/i.test(next[1]!)) return []; t = next[1]!.replace(/_/g, " "); }
   const base = t.replace(/\s*(variable|vf|web|display|text|var)$/i, "").replace(/(Variable|VF|Var)$/, "").trim();
   const spaced = base.replace(/([a-z])([A-Z])/g, "$1 $2");
-  return [...new Set([t, base, spaced])];
+  // Brand-wrapped names ("NotionInter", "Acme Sans Inter"): also try the trailing words.
+  const words = spaced.split(/\s+/);
+  const tails = words.map((_, i) => words.slice(i).join(" ")).slice(1);
+  return [...new Set([t, base, spaced, ...tails])];
 }
 
 function matchFont(stack: string | undefined): { id: string | null; raw: string | null; generic: "sans" | "serif" | "mono" | null } {
@@ -252,6 +259,7 @@ export function extractBrand(html: string, externalCss: string[], opts: { debug?
     const isPrimary = /primary|brand|cta/i.test(r.selector);
     for (const [p, v] of r.decls) {
       if (p.startsWith("--")) {
+        if (TW_PALETTE.test(p)) continue;
         // A colour defined as a variable: weak evidence on its own (palettes define many).
         const c = parseColor(resolve(v, vars.light));
         if (c) add(c, /primary|brand|accent|cta/i.test(p) ? 6 : 0.5);
@@ -265,6 +273,11 @@ export function extractBrand(html: string, externalCss: string[], opts: { debug?
     }
   }
   for (const m of html.matchAll(/style=["']([^"']+)["']/gi)) for (const v of m[1]!.match(/#[0-9a-f]{3,8}\b|rgba?\([^)]+\)|hsla?\([^)]+\)/gi) ?? []) add(parseColor(v), 1);
+  // Backup: every colour literal in the CSS (fills count more), for sites whose rules we can't map.
+  const rawCss = (inline + "\n" + externalCss.join("\n")).replace(/--(tw-|color-(slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d+)\s*:[^;}]+/g, "");
+  for (const m of rawCss.matchAll(/([\w-]+)\s*:\s*[^;{}]*?(#[0-9a-f]{6}\b|#[0-9a-f]{3}\b|rgba?\(\s*\d+[,\s]+\d+[,\s]+\d+[^)]*\))/gi)) {
+    add(parseColor(m[2]!), /background|fill|border/i.test(m[1]!) ? 0.6 : 0.2);
+  }
   const ranked = [...scores.values()].sort((a, b) => b.n - a.n).map((x) => x.c);
 
   const pick = (sources: RGB[][]): RGB[] => {
@@ -283,12 +296,14 @@ export function extractBrand(html: string, externalCss: string[], opts: { debug?
 
   // Fonts: body from html/body/:root, headings from h1–h3 (variables resolved).
   const famOf = (re: RegExp) => {
-    for (const r of [...rules].reverse()) if (!r.dark && re.test(r.selector) && r.decls.get("font-family")) return resolve(r.decls.get("font-family")!, vars.light);
-    for (const r of [...rules].reverse()) if (!r.dark && re.test(r.selector) && r.decls.get("font")) return resolve(r.decls.get("font")!, vars.light).replace(/^.*?\d+(px|rem|em|%)(\/[\d.]+\w*)?\s+/, "");
+    const named = (s: string) => /[a-z]/i.test(s.replace(/var\([^)]*\)/g, "")) ? s : undefined;
+    for (const r of [...rules].reverse()) if (!r.dark && re.test(r.selector) && r.decls.get("font-family")) { const v = named(resolve(r.decls.get("font-family")!, vars.light)); if (v) return v; }
+    for (const r of [...rules].reverse()) if (!r.dark && re.test(r.selector) && r.decls.get("font")) { const v = named(resolve(r.decls.get("font")!, vars.light).replace(/^.*?\d+(px|rem|em|%)(\/[\d.]+\w*)?\s+/, "")); if (v) return v; }
     return undefined;
   };
+  const faces = [...new Set(fontFaces)].filter((f) => !ICON_FONT.test(f));
   const googleFams = [...html.matchAll(/fonts\.googleapis\.com\/css2?\?([^"'>]+)/gi)].flatMap((m) => [...m[1]!.matchAll(/family=([^:&]+)/g)].map((f) => decodeURIComponent(f[1]!.replace(/\+/g, " "))));
-  const bodyStack = famOf(PAGE) ?? (googleFams[0] ? `"${googleFams[0]}", sans-serif` : fontFaces[0]);
+  const bodyStack = famOf(PAGE) ?? (googleFams[0] ? `"${googleFams[0]}", sans-serif` : faces[0]);
   const headStack = famOf(/(^|,)\s*(h1|h2|h3|\.h1|\.heading|\.title|\.display)\b/i) ?? (googleFams[1] ? `"${googleFams[1]}"` : undefined);
   const body = matchFont(bodyStack);
   const head = matchFont(headStack);
@@ -310,9 +325,14 @@ export function extractBrand(html: string, externalCss: string[], opts: { debug?
   };
   const lightBg = bg(false) ?? usage(/^background(-color)?$/, (c) => isLightBg(c) && hex(c) !== "#FFFFFF");
   const lightFg = fg(false) ?? usage(/^color$/, (c) => hsl(c).l < 0.3 && hsl(c).s < 0.4);
-  const darkFirst = !!lightBg && isDarkBg(lightBg);
+  const darkFirst = lightBg ? isDarkBg(lightBg) : !!themeLight && isDarkBg(themeLight);
+  // Monochrome brands (black buttons, no colour): use the text colour as the primary.
+  const strongest = [...scores.values()].sort((a, b) => b.n - a.n)[0]?.n ?? 0;
+  const mono = strongest < 3 && !buttons.length && !(themeLight && brandy(themeLight));
+  if (mono) lightPicks.length = 0;
+  const monoInk = lightFg && hsl(lightFg).l < 0.35 ? lightFg : ([17, 17, 17] as RGB);
   const light: Palette5 = {
-    primaryColor: lightPicks[0] ? hex(lightPicks[0]) : null,
+    primaryColor: lightPicks[0] ? hex(lightPicks[0]) : mono ? hex(darkFirst ? [17, 17, 17] : monoInk) : null,
     secondaryColor: lightPicks[1] ? hex(lightPicks[1]) : null,
     accentColor: lightPicks[2] ? hex(lightPicks[2]) : null,
     inkColor: !darkFirst && lightFg && hsl(lightFg).l < 0.35 ? hex(lightFg) : null,
@@ -321,7 +341,7 @@ export function extractBrand(html: string, externalCss: string[], opts: { debug?
 
   // Dark palette: from the dark theme (media query, .dark, data-theme) or a dark-first page.
   let dark: ExtractedBrand["dark"] = null;
-  const darkBg = darkFirst ? lightBg : vars.hasDark || rules.some((r) => r.dark) ? bg(true) : null;
+  const darkBg = darkFirst ? (lightBg ?? themeLight) : vars.hasDark || rules.some((r) => r.dark) ? bg(true) : null;
   if ((darkBg && isDarkBg(darkBg)) || (themeDark && isDarkBg(themeDark))) {
     const canvas = darkBg && isDarkBg(darkBg) ? darkBg : themeDark!;
     const ink = (darkFirst ? lightFg : fg(true)) ?? [237, 237, 240];

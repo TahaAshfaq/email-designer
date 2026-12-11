@@ -23,7 +23,9 @@ export async function GET(req: Request) {
     .filter((h): h is string => !!h)
     .map((h) => new URL(h.replace(/&amp;/g, "&"), url))
     .filter((u) => !/fonts\.googleapis\.com/.test(u.hostname))
-    .slice(0, 4);
+    // Theme variants (high contrast, colour-blind, dimmed) last: the main stylesheet matters most.
+    .sort((a, b) => Number(/high.?contrast|colorblind|tritanopia|protanopia|deuteranopia|dimmed|print/i.test(a.pathname)) - Number(/high.?contrast|colorblind|tritanopia|protanopia|deuteranopia|dimmed|print/i.test(b.pathname)))
+    .slice(0, 6);
   const css: string[] = [];
   for (const s of sheets) {
     try { css.push((await fetchPublic(s.toString(), { timeoutMs: 4000, maxBytes: 900_000, accept: "text/css,*/*" })).text); } catch {}

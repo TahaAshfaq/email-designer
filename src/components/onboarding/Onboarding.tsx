@@ -11,6 +11,7 @@ import { BrandDialog } from "@/components/studio/BrandDialog";
 import { Plane } from "@/components/landing/Plane";
 import { BLUE_CLOUDS } from "@/components/landing/skyArt";
 import { StartChooser } from "./StartChooser";
+import { FontPicker } from "@/components/FontPicker";
 
 type Step = "kind" | "company" | "website" | "brand" | "address" | "start";
 const STOPS: { key: Step[]; label: string }[] = [
@@ -24,7 +25,10 @@ const STOPS: { key: Step[]; label: string }[] = [
 interface Extracted {
   name: string | null; website: string | null; logoUrl: string | null;
   primaryColor: string | null; secondaryColor: string | null; accentColor: string | null; inkColor: string | null; canvasColor: string | null;
+  dark: { primaryColor: string | null; secondaryColor: string | null; accentColor: string | null; inkColor: string | null; canvasColor: string | null; surfaceColor: string | null } | null;
   headingFont: string | null; bodyFont: string | null;
+  fontNames: { heading: string | null; body: string | null };
+  palette: string[];
 }
 
 const normalizeSite = (s: string) => {
@@ -185,6 +189,16 @@ export function Onboarding() {
           canvasColor: r.canvasColor ?? b.canvasColor,
           headingFont: r.headingFont ?? b.headingFont,
           bodyFont: r.bodyFont ?? b.bodyFont,
+          // The site's dark theme becomes the brand's dark mode.
+          darkEnabled: !!r.dark || b.darkEnabled,
+          dark: r.dark ? {
+            primaryColor: r.dark.primaryColor ?? b.dark.primaryColor,
+            secondaryColor: r.dark.secondaryColor ?? b.dark.secondaryColor,
+            accentColor: r.dark.accentColor ?? b.dark.accentColor,
+            inkColor: r.dark.inkColor ?? b.dark.inkColor,
+            canvasColor: r.dark.canvasColor ?? b.dark.canvasColor,
+            surfaceColor: r.dark.surfaceColor ?? b.dark.surfaceColor,
+          } : b.dark,
         }));
       } catch (e) {
         setExtract({ status: "error", error: (e as Error).message });
@@ -296,7 +310,7 @@ export function Onboarding() {
                     <p className="absolute inset-x-0 bottom-4 text-center font-fun text-[15px] font-semibold text-candy-700">Grabbing colors, fonts and your logo</p>
                   </div>
                 ) : extract.status === "done" ? (
-                  <BrandCard brand={brand} onChange={setBrand} onEditAll={() => setBrandOpen(true)} />
+                  <BrandCard brand={brand} found={extract.data!} onChange={setBrand} onEditAll={() => setBrandOpen(true)} />
                 ) : (
                   <p className="mx-auto mt-6 max-w-md rounded-2xl bg-amber-50 px-4 py-3 text-center text-[15px] text-amber-800">{extract.error} You can set it up yourself instead.</p>
                 )}
@@ -354,30 +368,104 @@ export function Onboarding() {
   );
 }
 
-/** The extracted brand, editable in place: logo, name, colors, fonts. */
-function BrandCard({ brand, onChange, onEditAll }: { brand: Brand; onChange: (b: Brand) => void; onEditAll: () => void }) {
-  const swatches: [keyof Brand, string][] = [["primaryColor", "Primary"], ["secondaryColor", "Secondary"], ["accentColor", "Accent"], ["inkColor", "Text"], ["canvasColor", "Background"]];
+/** One colour: click for the other colours found on the site, or any colour. */
+function Swatch({ value, label, palette, onChange, delay }: { value: string; label: string; palette: string[]; onChange: (c: string) => void; delay: number }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [open]);
   return (
-    <div className="ob-pop mx-auto mt-10 max-w-[520px] rounded-[28px] border-2 border-b-[6px] border-[#EFE3F3] bg-white p-6">
+    <div ref={ref} className={`ob-pop relative text-center ${open ? "z-30" : ""}`} style={{ animationDelay: `${delay}ms` }}>
+      <button type="button" onClick={() => setOpen(!open)} aria-label={`${label} color`} aria-expanded={open}
+        className={`block h-14 w-full rounded-2xl ring-2 transition hover:scale-105 ${open ? "ring-candy-500" : "ring-black/5"}`} style={{ background: value }} />
+      <span className="mt-1.5 block text-[12px] font-medium text-ink/55">{label}</span>
+      {open && (
+        <div className="absolute left-1/2 top-[64px] z-20 w-[196px] -translate-x-1/2 rounded-2xl border-2 border-b-4 border-[#EFE3F3] bg-white p-3 text-left shadow-xl">
+          {palette.length > 0 && <div className="mb-1.5 font-fun text-[12.5px] font-semibold text-ink/50">From your site</div>}
+          <div className="grid grid-cols-5 gap-1.5">
+            {palette.map((c) => (
+              <button key={c} type="button" title={c} onClick={() => { onChange(c); setOpen(false); }}
+                className={`h-7 rounded-lg ring-2 transition hover:scale-110 ${c.toLowerCase() === value.toLowerCase() ? "ring-candy-500" : "ring-black/5"}`} style={{ background: c }} />
+            ))}
+          </div>
+          <label className="mt-2.5 flex cursor-pointer items-center gap-2 rounded-lg px-1 py-1 text-[13px] font-medium text-ink/70 hover:bg-candy-50">
+            <span className="relative h-6 w-6 overflow-hidden rounded-md ring-1 ring-black/10" style={{ background: "conic-gradient(#f87171,#fbbf24,#34d399,#60a5fa,#a78bfa,#f472b6,#f87171)" }}>
+              <input type="color" value={value} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 cursor-pointer opacity-0" aria-label={`Custom ${label.toLowerCase()} color`} />
+            </span>
+            Any color…
+          </label>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The extracted brand, editable in place: logo, name, colours (light and dark), fonts. */
+function BrandCard({ brand, found, onChange, onEditAll }: { brand: Brand; found: Extracted; onChange: (b: Brand) => void; onEditAll: () => void }) {
+  const LIGHT: [keyof Brand & string, string][] = [["primaryColor", "Primary"], ["secondaryColor", "Secondary"], ["accentColor", "Accent"], ["inkColor", "Text"], ["canvasColor", "Background"]];
+  const DARK: [keyof Brand["dark"] & string, string][] = [["primaryColor", "Primary"], ["accentColor", "Accent"], ["inkColor", "Text"], ["canvasColor", "Page"], ["surfaceColor", "Card"]];
+  const palette = found.palette ?? [];
+  const note = (raw: string | null, id: string) => raw && getFont(id).name.toLowerCase() !== raw.toLowerCase() ? `Your site uses ${raw}; closest match` : null;
+  return (
+    <div className="ob-pop mx-auto mt-10 max-w-[560px] rounded-[28px] border-2 border-b-[6px] border-[#EFE3F3] bg-white p-6">
       <div className="flex items-center gap-4">
         <span className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-2xl border-2 border-[#EFE3F3]">
           {brand.logoUrl ? <img src={brand.logoUrl} alt="Logo" className="h-12 w-12 object-contain" /> : <span className="font-fun text-[26px] font-bold" style={{ color: brand.primaryColor }}>{brand.name.slice(0, 1)}</span>}
         </span>
         <input className="min-w-0 flex-1 rounded-xl px-2 py-1 font-fun text-[24px] font-semibold outline-none hover:bg-candy-50 focus:bg-candy-50" value={brand.name} onChange={(e) => onChange({ ...brand, name: e.target.value })} aria-label="Brand name" />
       </div>
+
       <div className="mt-6 grid grid-cols-5 gap-2">
-        {swatches.map(([k, label], i) => (
-          <label key={k} className="ob-pop cursor-pointer text-center" style={{ animationDelay: `${200 + i * 70}ms` }}>
-            <span className="relative block h-14 overflow-hidden rounded-2xl ring-2 ring-black/5 transition hover:scale-105" style={{ background: brand[k] as string }}>
-              <input type="color" value={brand[k] as string} onChange={(e) => onChange({ ...brand, [k]: e.target.value })} className="absolute inset-0 cursor-pointer opacity-0" aria-label={`${label} color`} />
-            </span>
-            <span className="mt-1.5 block text-[12px] font-medium text-ink/55">{label}</span>
-          </label>
+        {LIGHT.map(([k, label], i) => (
+          <Swatch key={k} value={brand[k] as string} label={label} palette={palette} delay={200 + i * 70} onChange={(c) => onChange({ ...brand, [k]: c })} />
         ))}
       </div>
-      <div className="mt-5 flex items-center justify-between rounded-2xl bg-zinc-50 px-4 py-3 text-[14px] text-ink/60">
-        <span>Fonts: <b className="text-ink">{getFont(brand.headingFont).name}</b>{brand.bodyFont !== brand.headingFont && <> / <b className="text-ink">{getFont(brand.bodyFont).name}</b></>}</span>
-        <button type="button" onClick={onEditAll} className="font-fun font-semibold text-candy-700 hover:underline">Edit everything</button>
+      <p className="mt-2 text-center text-[12.5px] text-ink/40">Click a color to swap it for another one from your site.</p>
+
+      {/* dark mode, when the site has one */}
+      {found.dark ? (
+        <div className="mt-5 rounded-2xl bg-[#14121C] p-4 text-white">
+          <div className="flex items-center justify-between gap-3">
+            <span className="font-fun text-[15px] font-semibold">🌙 Dark mode found on your site</span>
+            <button type="button" role="switch" aria-checked={brand.darkEnabled} aria-label="Use dark mode" onClick={() => onChange({ ...brand, darkEnabled: !brand.darkEnabled })}
+              className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${brand.darkEnabled ? "bg-candy-500" : "bg-white/25"}`}>
+              <span className={`absolute top-1 h-4 w-4 rounded-full bg-white transition-all ${brand.darkEnabled ? "left-6" : "left-1"}`} />
+            </button>
+          </div>
+          {brand.darkEnabled && (
+            <div className="mt-3 grid grid-cols-5 gap-2">
+              {DARK.map(([k, label], i) => (
+                <label key={k} className="ob-pop cursor-pointer text-center" style={{ animationDelay: `${i * 60}ms` }}>
+                  <span className="relative block h-10 overflow-hidden rounded-xl ring-2 ring-white/15" style={{ background: brand.dark[k] }}>
+                    <input type="color" value={brand.dark[k]} onChange={(e) => onChange({ ...brand, dark: { ...brand.dark, [k]: e.target.value } })} className="absolute inset-0 cursor-pointer opacity-0" aria-label={`Dark ${label.toLowerCase()} color`} />
+                  </span>
+                  <span className="mt-1 block text-[11.5px] text-white/60">{label}</span>
+                </label>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : (
+        <p className="mt-5 rounded-2xl bg-zinc-50 px-4 py-3 text-[13.5px] text-ink/55">No dark theme on your site. You can add dark mode colors later in Branding.</p>
+      )}
+
+      {/* fonts */}
+      <div className="mt-5 grid gap-3 sm:grid-cols-2">
+        {([["headingFont", "Headings", found.fontNames?.heading], ["bodyFont", "Body text", found.fontNames?.body]] as const).map(([k, label, raw]) => (
+          <div key={k}>
+            <div className="mb-1.5 text-[12.5px] font-semibold text-ink/55">{label}</div>
+            <FontPicker label={`${label} font`} value={brand[k]} nullLabel="Default" onChange={(id) => id && onChange({ ...brand, [k]: id })} />
+            {note(raw ?? null, brand[k]) && <div className="mt-1 text-[11.5px] text-ink/45">{note(raw ?? null, brand[k])}</div>}
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-4 text-right">
+        <button type="button" onClick={onEditAll} className="font-fun text-[14px] font-semibold text-candy-700 hover:underline">Edit everything</button>
       </div>
     </div>
   );

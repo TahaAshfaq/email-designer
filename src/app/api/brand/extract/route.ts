@@ -28,10 +28,11 @@ export async function GET(req: Request) {
   for (const s of sheets) {
     try { css.push((await fetchPublic(s.toString(), { timeoutMs: 4000, maxBytes: 900_000, accept: "text/css,*/*" })).text); } catch {}
   }
-  const b = extractBrand(html, css);
+  const wantDebug = new URL(req.url).searchParams.get("debug") === "1";
+  const b = extractBrand(html, css, { debug: wantDebug });
   // ?debug=1: what the site served (no page content), to tune the extractor.
-  const debug = new URL(req.url).searchParams.get("debug") === "1"
-    ? { sheets: sheets.map((s) => s.hostname + s.pathname.slice(0, 40)), cssBytes: css.map((c) => c.length), inlineStyles: (html.match(/<style/gi) ?? []).length, htmlBytes: html.length }
+  const debug = wantDebug
+    ? { ...b.stats, sheets: sheets.map((s) => s.hostname + s.pathname.slice(0, 40)), cssBytes: css.map((c) => c.length), inlineStyles: (html.match(/<style/gi) ?? []).length, htmlBytes: html.length }
     : undefined;
 
   return NextResponse.json({
@@ -39,6 +40,7 @@ export async function GET(req: Request) {
     website: `${url.protocol}//${url.hostname}`,
     logoUrl: findLogo(html, url),
     ...b,
+    stats: undefined,
     debug,
   }, { headers: { "cache-control": "public, max-age=3600" } });
 }

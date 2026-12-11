@@ -18,6 +18,8 @@ export interface ExtractedBrand extends Palette5 {
   fontNames: { heading: string | null; body: string | null };
   /** Other brand-like colours found, for swapping a wrong guess in one click. */
   palette: string[];
+  /** Diagnostics (only when asked for). */
+  stats?: Record<string, unknown>;
 }
 
 // ---------- colour ----------
@@ -204,7 +206,7 @@ const GENERIC_FONT: Record<"sans" | "serif" | "mono", string> = { sans: "inter",
 
 // ---------- extraction ----------
 
-export function extractBrand(html: string, externalCss: string[]): ExtractedBrand {
+export function extractBrand(html: string, externalCss: string[], opts: { debug?: boolean } = {}): ExtractedBrand {
   const inline = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1]).join("\n");
   const { rules, fontFaces } = parseCss(inline + "\n" + externalCss.join("\n"));
   const vars = varMaps(rules);
@@ -337,5 +339,13 @@ export function extractBrand(html: string, externalCss: string[]): ExtractedBran
   }
 
   const palette = [...new Set([...lightPicks, ...ranked].map(hex))].slice(0, 10);
-  return { ...light, dark, headingFont, bodyFont, fontNames: { heading: head.raw ?? body.raw, body: body.raw }, palette };
+  const stats = opts.debug ? {
+    rules: rules.length, darkRules: rules.filter((r) => r.dark).length, vars: vars.count, pageRules: pageRules.length,
+    pageSelectors: pageRules.slice(0, 6).map((r) => r.selector.slice(0, 60) + " {" + [...r.decls.keys()].join(",").slice(0, 80) + "}"),
+    bodyStack: bodyStack?.slice(0, 120) ?? null, headStack: headStack?.slice(0, 120) ?? null,
+    googleFams, fontFaces: [...new Set(fontFaces)].slice(0, 8), buttons: buttons.slice(0, 5).map(hex),
+    top: [...scores.values()].sort((a, b) => b.n - a.n).slice(0, 8).map((x) => `${hex(x.c)}:${Math.round(x.n)}`),
+    themeLight: themeLight && hex(themeLight), themeDark: themeDark && hex(themeDark),
+  } : undefined;
+  return { ...light, dark, headingFont, bodyFont, fontNames: { heading: head.raw ?? body.raw, body: body.raw }, palette, stats };
 }

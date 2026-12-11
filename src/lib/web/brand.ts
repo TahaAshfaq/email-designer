@@ -144,14 +144,21 @@ const ROOTISH = /(^|,)\s*(:root|html|body|:host|\*|\.dark|\.light|\[data-theme[^
 const PAGE = /(^|,)\s*(html|body|:root)\s*(?=,|$)/i;
 
 function varMaps(rules: Rule[]) {
+  // Variables set anywhere (e.g. next/font's ".__variable_x { --font-sans: … }" or theme classes)
+  // are a fallback; :root/html/body definitions win.
+  const anywhere = new Map<string, string>();
   const light = new Map<string, string>();
   const dark = new Map<string, string>();
   for (const r of rules) {
-    if (!ROOTISH.test(r.selector)) continue;
-    for (const [k, v] of r.decls) if (k.startsWith("--")) (r.dark ? dark : light).set(k, v);
+    for (const [k, v] of r.decls) {
+      if (!k.startsWith("--")) continue;
+      if (!r.dark && !anywhere.has(k)) anywhere.set(k, v);
+      if (ROOTISH.test(r.selector)) (r.dark ? dark : light).set(k, v);
+    }
   }
-  const darkAll = new Map([...light, ...dark]);
-  return { light, dark: darkAll, hasDark: dark.size > 0 };
+  const lightAll = new Map([...anywhere, ...light]);
+  const darkAll = new Map([...lightAll, ...dark]);
+  return { light: lightAll, dark: darkAll, hasDark: dark.size > 0, count: anywhere.size };
 }
 
 function resolve(value: string, vars: Map<string, string>, depth = 0): string {
@@ -242,7 +249,12 @@ export function extractBrand(html: string, externalCss: string[]): ExtractedBran
     const isButton = /(^|[\s.#\-_[])(btn|button|cta)\b|button\b|\[type=["']?submit/i.test(r.selector);
     const isPrimary = /primary|brand|cta/i.test(r.selector);
     for (const [p, v] of r.decls) {
-      if (p.startsWith("--")) continue;
+      if (p.startsWith("--")) {
+        // A colour defined as a variable: weak evidence on its own (palettes define many).
+        const c = parseColor(resolve(v, vars.light));
+        if (c) add(c, /primary|brand|accent|cta/i.test(p) ? 6 : 0.5);
+        continue;
+      }
       const c = parseColor(resolve(v, vars.light));
       if (!c) continue;
       const fill = /background|fill|border|outline/.test(p);
@@ -282,8 +294,20 @@ export function extractBrand(html: string, externalCss: string[]): ExtractedBran
   const headingFont = head.id ?? (head.generic ? GENERIC_FONT[head.generic] : null) ?? bodyFont;
 
   // Light palette. A dark-first site (dark page background) keeps Emolu's light defaults for light mode.
-  const lightBg = bg(false);
-  const lightFg = fg(false);
+  const usage = (prop: RegExp, ok: (c: RGB) => boolean): RGB | null => {
+    const n = new Map<string, { c: RGB; n: number }>();
+    for (const r of rules) {
+      if (r.dark) continue;
+      for (const [p, v] of r.decls) {
+        if (!prop.test(p)) continue;
+        const c = parseColor(resolve(v, vars.light));
+        if (c && ok(c)) { const k = hex(c); n.set(k, { c, n: (n.get(k)?.n ?? 0) + 1 }); }
+      }
+    }
+    return [...n.values()].sort((a, b) => b.n - a.n)[0]?.c ?? null;
+  };
+  const lightBg = bg(false) ?? usage(/^background(-color)?$/, (c) => isLightBg(c) && hex(c) !== "#FFFFFF");
+  const lightFg = fg(false) ?? usage(/^color$/, (c) => hsl(c).l < 0.3 && hsl(c).s < 0.4);
   const darkFirst = !!lightBg && isDarkBg(lightBg);
   const light: Palette5 = {
     primaryColor: lightPicks[0] ? hex(lightPicks[0]) : null,

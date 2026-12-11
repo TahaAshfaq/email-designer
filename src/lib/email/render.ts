@@ -218,7 +218,9 @@ function button(ctx: Ctx, p: Palette, path: string, link: Link, align: string, o
     ? `font-size="${sm ? 12 : 13}px" letter-spacing="${outline ? "0.18em" : "0.08em"}" text-transform="uppercase" font-weight="${outline ? 500 : 700}"`
     : `font-size="${sm ? 14 : 15}px" font-weight="600"`;
   const pad = outline ? (sm ? "11px 22px" : "15px 32px") : sm ? "10px 18px" : "14px 26px";
-  return `<mj-button href="${attr(safeUrl(link.url))}" align="${align}" ${colors} border-radius="${ctx.t.buttonRadius}" font-family="${attr(ctx.t.buttonFont)}" ${typeAttrs} inner-padding="${pad}" padding="${opts.pt ?? 8}px 0 0 0">${linkLabel(ctx, path, link, opts.required)}</mj-button>`;
+  // Brand gradient on filled primary buttons (solid primary stays as the fallback).
+  const grad = !outline && ctx.t.gradient && p.buttonBg === ctx.t.primary ? ` css-class="aed-gbtn"` : "";
+  return `<mj-button href="${attr(safeUrl(link.url))}" align="${align}" ${colors}${grad} border-radius="${ctx.t.buttonRadius}" font-family="${attr(ctx.t.buttonFont)}" ${typeAttrs} inner-padding="${pad}" padding="${opts.pt ?? 8}px 0 0 0">${linkLabel(ctx, path, link, opts.required)}</mj-button>`;
 }
 
 function textLink(ctx: Ctx, p: Palette, path: string, link: Link, align: string, pt = 14) {
@@ -654,6 +656,9 @@ export function renderMjml(doc: EmailDoc, brand: Brand, opts: RenderOptions = {}
 
     // A background image spans the whole section: its rows sit in one wrapper that carries the image.
     const img = b.s.bgImage;
+    // A brand band with a gradient: one wrapper carries it across all of the section's rows.
+    const grad = !img && t.gradient && b.s.background === "primary" && !b.s.bgColor;
+    const wrap = img || grad;
     // The overlay is each row's translucent background colour over the image (clients without rgba just show the image).
     const dim = img ? (b.s.bgDim ?? 0) : 0;
     const rowsOut: string[] = [];
@@ -671,18 +676,20 @@ export function renderMjml(doc: EmailDoc, brand: Brand, opts: RenderOptions = {}
         ? ` border-left="${frame}" border-right="${frame}"${groupStart && first ? ` border-top="${frame}"` : ""}${groupEnd && last ? ` border-bottom="${frame}"` : ""}`
         : "";
       const classes = [`aed-row`, row.padX === 0 ? "aed-flush" : "", ctx.editable ? `aed-sec aed-sec-${b.s.id}` : "", first ? "aed-first" : ""].filter(Boolean).join(" ");
-      if (img) {
+      if (wrap) {
         if (first && radius) wrapRadius = groupEnd && b.rows.length === 1 ? radius : groupStart ? `${R}px ${R}px 0 0` : "";
         if (last && groupEnd && R && b.inCard) wrapRadius = groupStart ? `${R}px` : `0 0 ${R}px ${R}px`;
       }
       rowsOut.push(
-        `<mj-section${img ? (dim ? ` background-color="${rgba(b.p.bg, dim)}"` : "") : ` background-color="${b.p.bg}"`} padding="${top}px ${x}px ${bottom}px"${!img && radius ? ` border-radius="${radius}"` : ""}${borders} text-align="${b.s.align}" css-class="${classes}">${row.body}</mj-section>`,
+        `<mj-section${wrap ? (dim ? ` background-color="${rgba(b.p.bg, dim)}"` : "") : ` background-color="${b.p.bg}"`} padding="${top}px ${x}px ${bottom}px"${!wrap && radius ? ` border-radius="${radius}"` : ""}${borders} text-align="${b.s.align}" css-class="${classes}">${row.body}</mj-section>`,
       );
     });
     if (img) {
       out.push(
         `<mj-wrapper background-url="${attr(img)}" background-size="cover" background-position="center center" background-repeat="no-repeat" background-color="${b.p.bg}" padding="0"${wrapRadius ? ` border-radius="${wrapRadius}"` : ""} css-class="aed-bgimg">${rowsOut.join("")}</mj-wrapper>`,
       );
+    } else if (grad) {
+      out.push(`<mj-wrapper background-color="${b.p.bg}" padding="0"${wrapRadius ? ` border-radius="${wrapRadius}"` : ""} css-class="aed-grad">${rowsOut.join("")}</mj-wrapper>`);
     } else out.push(...rowsOut);
   });
 
@@ -704,6 +711,10 @@ ${fontTags}
 <mj-section padding="0" />
 <mj-column padding="0" />
 </mj-attributes>
+${t.gradient ? `<mj-style inline="inline">
+  .aed-grad, .aed-grad > table { background-image: ${t.gradient} !important; }
+  .aed-gbtn td, .aed-gbtn a { background-image: ${t.gradient} !important; }
+</mj-style>` : ""}
 <mj-style>
   .aed-h1 { display:inline-block; }
   @media only screen and (max-width:480px) {

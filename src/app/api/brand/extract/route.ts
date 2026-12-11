@@ -90,6 +90,31 @@ export async function GET(req: Request) {
     if (hit && !fontIds.includes(hit.id)) fontIds.push(hit.id);
   }
 
+  // Gradients (additive: doesn't change the colour picks above). A repeated background gradient of
+  // brand colours, or one in a brand-named variable, becomes the brand gradient.
+  const gradCounts = new Map<string, { angle: number; stops: string[]; n: number }>();
+  for (const m of all.matchAll(/(background(?:-image)?|--[\w-]*(?:gradient|brand|primary|accent)[\w-]*)\s*:\s*[^;{}]*?linear-gradient\(((?:[^()]|\([^()]*\))*)\)/gi)) {
+    const args = m[2]!.split(/,(?![^(]*\))/).map((a) => a.trim());
+    let angle = 180;
+    const dir = args[0]!;
+    if (/^-?[\d.]+deg$/.test(dir)) { angle = parseFloat(dir); args.shift(); }
+    else if (/^to\s/.test(dir)) {
+      const map: Record<string, number> = { "to top": 0, "to right": 90, "to bottom": 180, "to left": 270, "to top right": 45, "to right top": 45, "to bottom right": 135, "to right bottom": 135, "to bottom left": 225, "to left bottom": 225, "to top left": 315, "to left top": 315 };
+      angle = map[dir.replace(/\s+/g, " ")] ?? 180;
+      args.shift();
+    }
+    const stops = args.map((a) => parseColor(a.replace(/\s+[\d.]+%?(\s+[\d.]+%?)?$/, ""))).filter((c): c is RGB => !!c);
+    const brandStops = stops.filter(brandy);
+    // At least two distinct brand colours (not a fade to white/transparent, not a shadow).
+    if (brandStops.length < 2 || hueGap(brandStops[0]!, brandStops[brandStops.length - 1]!) < 18) continue;
+    const picked = (brandStops.length > 3 ? [brandStops[0]!, brandStops[Math.floor(brandStops.length / 2)]!, brandStops[brandStops.length - 1]!] : brandStops).map(hex);
+    const key = `${Math.round(angle)}|${picked.join(",")}`;
+    const w = m[1]!.startsWith("--") ? 3 : 1;
+    gradCounts.set(key, { angle: Math.round(angle), stops: picked, n: (gradCounts.get(key)?.n ?? 0) + w });
+  }
+  const bestGrad = [...gradCounts.values()].sort((a, b) => b.n - a.n)[0];
+  const gradient = bestGrad && bestGrad.n >= 2 ? { angle: bestGrad.angle, stops: bestGrad.stops } : null;
+
   return NextResponse.json({
     name: siteName(html, url.hostname),
     website: `${url.protocol}//${url.hostname}`,
@@ -97,6 +122,7 @@ export async function GET(req: Request) {
     primaryColor: picks[0] ? hex(picks[0]) : null,
     secondaryColor: picks[1] ? hex(picks[1]) : null,
     accentColor: picks[2] ? hex(picks[2]) : null,
+    gradient,
     inkColor: darks[0] ? hex(darks[0]) : null,
     canvasColor: lights[0] ? hex(lights[0]) : null,
     headingFont: fontIds[0] ?? null,

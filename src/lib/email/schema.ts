@@ -231,13 +231,20 @@ export const ColorTokens = z.object({
 export type ColorTokens = z.infer<typeof ColorTokens>;
 
 /** Brand identity, set once and reused for every email. */
+/** A brand gradient: angle in degrees and 2–3 colour stops. */
+export const Gradient = z.object({ angle: z.number(), stops: z.array(z.string()).min(2).max(3) });
+export type Gradient = z.infer<typeof Gradient>;
+
 export const Brand = z.object({
   name: z.string(),
   logoUrl: nstr(),
   website: nstr(),
   primaryColor: z.string(),
-  secondaryColor: z.string(),
-  accentColor: z.string(),
+  /** Optional: many brands have no secondary or accent colour. null = not part of the brand. */
+  secondaryColor: nstr(),
+  accentColor: nstr(),
+  /** Optional gradient version of the primary, for buttons and brand bands. */
+  gradient: Gradient.nullable(),
   inkColor: z.string(),
   canvasColor: z.string(),
   /** Whether the brand has set up dark mode colours. Off by default. */

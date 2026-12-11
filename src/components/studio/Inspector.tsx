@@ -624,7 +624,7 @@ export function ThemeInspector({ doc, brand, dark, onTheme, onStyle, onBranding 
           // In the dark preview the colours come from the brand's dark set, not per-email overrides.
           <div className="space-y-2.5">
             <div className="text-[12px] font-medium text-zinc-600">Dark mode colors</div>
-            {([["Primary", brand.dark.primaryColor], ["Secondary", brand.dark.secondaryColor], ["Accent", brand.dark.accentColor], ["Page background", brand.dark.canvasColor], ["Card background", brand.dark.surfaceColor], ["Text", brand.dark.inkColor]] as const).map(([label, c]) => (
+            {([["Primary", brand.dark.primaryColor], ...(brand.secondaryColor ? [["Secondary", brand.dark.secondaryColor]] : []), ...(brand.accentColor ? [["Accent", brand.dark.accentColor]] : []), ["Page background", brand.dark.canvasColor], ["Card background", brand.dark.surfaceColor], ["Text", brand.dark.inkColor]] as [string, string][]).map(([label, c]) => (
               <div key={label} className="flex items-center gap-2.5">
                 <span className="h-7 w-7 shrink-0 rounded-md ring-1 ring-zinc-900/10" style={{ background: c }} />
                 <div className="flex-1">
@@ -641,7 +641,7 @@ export function ThemeInspector({ doc, brand, dark, onTheme, onStyle, onBranding 
           <div className="space-y-2.5">
             <div className="text-[12px] font-medium text-zinc-600">Colors for this email</div>
             <ColorRow label="Primary" value={t.primaryColor} fallback={brand.primaryColor} onChange={(primaryColor) => onTheme({ primaryColor })} />
-            <ColorRow label="Accent" value={t.accentColor} fallback={brand.accentColor} onChange={(accentColor) => onTheme({ accentColor })} />
+            <ColorRow label="Accent" value={t.accentColor} fallback={brand.accentColor ?? brand.primaryColor} onChange={(accentColor) => onTheme({ accentColor })} />
             <ColorRow label="Page background" value={t.canvasColor} fallback={brand.canvasColor} onChange={(canvasColor) => onTheme({ canvasColor })} />
           </div>
         )}

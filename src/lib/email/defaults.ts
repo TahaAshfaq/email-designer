@@ -34,6 +34,7 @@ export const DEFAULT_BRAND: Brand = {
   primaryColor: "#4F46E5",
   secondaryColor: "#8B5CF6",
   accentColor: "#F59E0B",
+  gradient: null,
   inkColor: "#0F172A",
   canvasColor: "#F4F4F5",
   darkEnabled: false,
@@ -206,6 +207,14 @@ function themeFont(v: unknown): string | null {
 
 const hexOr = (v: unknown, d: string) => (isHex(v) ? (v as string) : d);
 
+function normalizeGradient(v: unknown): Brand["gradient"] {
+  if (!isObj(v) || !Array.isArray(v.stops)) return null;
+  const stops = v.stops.filter(isHex).slice(0, 3) as string[];
+  if (stops.length < 2) return null;
+  const angle = typeof v.angle === "number" && isFinite(v.angle) ? ((Math.round(v.angle) % 360) + 360) % 360 : 135;
+  return { angle, stops };
+}
+
 /** Brands saved by older versions lack newer fields: fill them in and map old font names. */
 export function normalizeBrand(raw: unknown): Brand {
   const r = isObj(raw) ? raw : {};
@@ -216,8 +225,10 @@ export function normalizeBrand(raw: unknown): Brand {
     logoUrl: nstr(r.logoUrl),
     website: nstr(r.website),
     primaryColor: hexOr(r.primaryColor, D.primaryColor),
-    secondaryColor: hexOr(r.secondaryColor, D.secondaryColor),
-    accentColor: hexOr(r.accentColor, D.accentColor),
+    // null means "not part of the brand"; missing (older saves) gets the default.
+    secondaryColor: r.secondaryColor === null ? null : hexOr(r.secondaryColor, D.secondaryColor!),
+    accentColor: r.accentColor === null ? null : hexOr(r.accentColor, D.accentColor!),
+    gradient: normalizeGradient(r.gradient),
     inkColor: hexOr(r.inkColor, D.inkColor),
     canvasColor: hexOr(r.canvasColor, D.canvasColor),
     darkEnabled: r.darkEnabled === true,

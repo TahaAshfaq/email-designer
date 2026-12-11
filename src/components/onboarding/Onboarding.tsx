@@ -23,6 +23,7 @@ const STOPS: { key: Step[]; label: string }[] = [
 
 interface Extracted {
   name: string | null; website: string | null; logoUrl: string | null;
+  gradient?: { angle: number; stops: string[] } | null;
   primaryColor: string | null; secondaryColor: string | null; accentColor: string | null; inkColor: string | null; canvasColor: string | null;
   headingFont: string | null; bodyFont: string | null;
 }
@@ -179,8 +180,10 @@ export function Onboarding() {
           website: normalizeSite(website),
           logoUrl: logoUrl ?? r.logoUrl ?? b.logoUrl,
           primaryColor: r.primaryColor ?? b.primaryColor,
-          secondaryColor: r.secondaryColor ?? b.secondaryColor,
-          accentColor: r.accentColor ?? b.accentColor,
+          // Only the colours the site actually has: a missing secondary/accent stays unused.
+          secondaryColor: r.secondaryColor ?? null,
+          accentColor: r.accentColor ?? null,
+          gradient: r.gradient ?? null,
           inkColor: r.inkColor ?? b.inkColor,
           canvasColor: r.canvasColor ?? b.canvasColor,
           headingFont: r.headingFont ?? b.headingFont,
@@ -356,7 +359,10 @@ export function Onboarding() {
 
 /** The extracted brand, editable in place: logo, name, colors, fonts. */
 function BrandCard({ brand, onChange, onEditAll }: { brand: Brand; onChange: (b: Brand) => void; onEditAll: () => void }) {
-  const swatches: [keyof Brand, string][] = [["primaryColor", "Primary"], ["secondaryColor", "Secondary"], ["accentColor", "Accent"], ["inkColor", "Text"], ["canvasColor", "Background"]];
+  const swatches: [keyof Brand & ("primaryColor" | "secondaryColor" | "accentColor" | "inkColor" | "canvasColor"), string][] = [["primaryColor", "Primary"], ["secondaryColor", "Secondary"], ["accentColor", "Accent"], ["inkColor", "Text"], ["canvasColor", "Background"]];
+  const optional = (k: string) => k === "secondaryColor" || k === "accentColor";
+  const g = brand.gradient;
+  const gradCss = g ? `linear-gradient(${g.angle}deg, ${g.stops.join(", ")})` : null;
   return (
     <div className="ob-pop mx-auto mt-10 max-w-[520px] rounded-[28px] border-2 border-b-[6px] border-[#EFE3F3] bg-white p-6">
       <div className="flex items-center gap-4">
@@ -366,15 +372,43 @@ function BrandCard({ brand, onChange, onEditAll }: { brand: Brand; onChange: (b:
         <input className="min-w-0 flex-1 rounded-xl px-2 py-1 font-fun text-[24px] font-semibold outline-none hover:bg-candy-50 focus:bg-candy-50" value={brand.name} onChange={(e) => onChange({ ...brand, name: e.target.value })} aria-label="Brand name" />
       </div>
       <div className="mt-6 grid grid-cols-5 gap-2">
-        {swatches.map(([k, label], i) => (
-          <label key={k} className="ob-pop cursor-pointer text-center" style={{ animationDelay: `${200 + i * 70}ms` }}>
-            <span className="relative block h-14 overflow-hidden rounded-2xl ring-2 ring-black/5 transition hover:scale-105" style={{ background: brand[k] as string }}>
-              <input type="color" value={brand[k] as string} onChange={(e) => onChange({ ...brand, [k]: e.target.value })} className="absolute inset-0 cursor-pointer opacity-0" aria-label={`${label} color`} />
-            </span>
-            <span className="mt-1.5 block text-[12px] font-medium text-ink/55">{label}</span>
-          </label>
-        ))}
+        {swatches.map(([k, label], i) => {
+          const v = brand[k];
+          // A colour the site doesn't have: shown as unused, with a way to add one.
+          if (optional(k) && !v) {
+            return (
+              <label key={k} className="ob-pop cursor-pointer text-center" style={{ animationDelay: `${200 + i * 70}ms` }}>
+                <span className="relative grid h-14 place-items-center rounded-2xl border-2 border-dashed border-ink/15 text-[20px] font-semibold text-ink/30 transition hover:border-candy-400 hover:text-candy-600">
+                  +
+                  <input type="color" value={brand.primaryColor} onChange={(e) => onChange({ ...brand, [k]: e.target.value })} className="absolute inset-0 cursor-pointer opacity-0" aria-label={`Add a ${label.toLowerCase()} color`} />
+                </span>
+                <span className="mt-1.5 block text-[12px] font-medium text-ink/40">{label} <span className="block text-[10.5px] font-normal">not on your site</span></span>
+              </label>
+            );
+          }
+          return (
+            <div key={k} className="ob-pop group relative text-center" style={{ animationDelay: `${200 + i * 70}ms` }}>
+              <label className="block cursor-pointer">
+                <span className="relative block h-14 overflow-hidden rounded-2xl ring-2 ring-black/5 transition hover:scale-105" style={{ background: k === "primaryColor" && gradCss ? gradCss : (v as string) }}>
+                  <input type="color" value={v as string} onChange={(e) => onChange({ ...brand, [k]: e.target.value })} className="absolute inset-0 cursor-pointer opacity-0" aria-label={`${label} color`} />
+                </span>
+                <span className="mt-1.5 block text-[12px] font-medium text-ink/55">{label}{k === "primaryColor" && g ? " · gradient" : ""}</span>
+              </label>
+              {optional(k) && (
+                <button type="button" onClick={() => onChange({ ...brand, [k]: null })} aria-label={`Don't use a ${label.toLowerCase()} color`}
+                  className="absolute -right-1.5 -top-1.5 hidden h-6 w-6 place-items-center rounded-full border-2 border-white bg-ink text-[12px] font-bold text-white group-hover:grid">×</button>
+              )}
+            </div>
+          );
+        })}
       </div>
+      {g && (
+        <div className="mt-4 flex items-center gap-3 rounded-2xl bg-candy-50 px-4 py-3">
+          <span className="h-8 w-14 shrink-0 rounded-lg ring-1 ring-black/5" style={{ background: gradCss! }} />
+          <span className="flex-1 text-[13.5px] text-ink/70">Your primary is a <b className="text-ink">gradient</b>. We&apos;ll use it on buttons and brand-color bands.</span>
+          <button type="button" onClick={() => onChange({ ...brand, gradient: null })} className="font-fun text-[13px] font-semibold text-candy-700 hover:underline">Use solid</button>
+        </div>
+      )}
       <div className="mt-5 flex items-center justify-between rounded-2xl bg-zinc-50 px-4 py-3 text-[14px] text-ink/60">
         <span>Fonts: <b className="text-ink">{getFont(brand.headingFont).name}</b>{brand.bodyFont !== brand.headingFont && <> / <b className="text-ink">{getFont(brand.bodyFont).name}</b></>}</span>
         <button type="button" onClick={onEditAll} className="font-fun font-semibold text-candy-700 hover:underline">Edit everything</button>

@@ -90,6 +90,8 @@ export interface Tokens {
   space: { compact: number; normal: number; spacious: number; x: number };
   /** The decoration side of the style recipe. */
   style: StyleDecor;
+  /** CSS gradient for buttons and brand bands, or null. */
+  gradient: string | null;
   /** Monospace stack (Tech style labels). */
   monoFont: string;
   /** Colours for a section background; `custom` (a hex) overrides the preset colour. */
@@ -150,8 +152,12 @@ export function makeTokens(doc: EmailDoc, brand: Brand, opts: TokenOptions = {})
 
   // Colour tokens. Per-email overrides apply to the light version; dark mode uses the brand's dark set.
   const primary = dark ? D.primaryColor : (t.primaryColor ?? brand.primaryColor);
-  const secondary = dark ? D.secondaryColor : brand.secondaryColor;
-  const accent = dark ? D.accentColor : (t.accentColor ?? brand.accentColor);
+  // Secondary and accent are optional brand roles: without them, tints and highlights come from the primary.
+  const secondary = brand.secondaryColor ? (dark ? D.secondaryColor : brand.secondaryColor) : primary;
+  const accent = t.accentColor && !dark ? t.accentColor : brand.accentColor ? (dark ? D.accentColor : brand.accentColor) : primary;
+  // A brand gradient replaces the primary fill on buttons and brand bands (only when the primary isn't overridden).
+  const g = brand.gradient && !(t.primaryColor && !dark) ? brand.gradient : null;
+  const gradient = g ? `linear-gradient(${g.angle}deg, ${g.stops.join(", ")})` : null;
   const ink = dark ? D.inkColor : brand.inkColor; // main text colour
   // The email card. Editorial and Elegant use a warm paper white.
   const surface = dark ? D.surfaceColor : t.preset === "editorial" ? "#FFFDF8" : t.preset === "elegant" ? "#FBF8F3" : white;
@@ -259,6 +265,7 @@ export function makeTokens(doc: EmailDoc, brand: Brand, opts: TokenOptions = {})
     type,
     space: { compact: Math.round(20 * R.spaceScale), normal: Math.round(36 * R.spaceScale), spacious: Math.round(56 * R.spaceScale), x: R.x },
     style: R.decor,
+    gradient,
     monoFont: getFont("jetbrains-mono").stack,
     palette,
   };

@@ -86,7 +86,7 @@ export function userMessage(input: GenerateInput, brand: Brand): string {
     `<brand>`,
     `Name: ${brand.name}`,
     `Website: ${brand.website ?? "none"}`,
-    `Colors: primary ${brand.primaryColor}; secondary ${brand.secondaryColor}; accent ${brand.accentColor}; text ${brand.inkColor}; page background ${brand.canvasColor}`,
+    `Colors: primary ${brand.primaryColor}${brand.gradient ? ` (brand gradient ${brand.gradient.stops.join(" → ")}, used automatically on buttons and "primary" bands)` : ""}; secondary ${brand.secondaryColor ?? "none (not part of this brand)"}; accent ${brand.accentColor ?? "none (not part of this brand)"}; text ${brand.inkColor}; page background ${brand.canvasColor}`,
     `Fonts: headings ${getFont(brand.headingFont).name}, body ${getFont(brand.bodyFont).name}`,
     `Voice: ${brand.voice}`,
     `Postal address (for footers): ${brand.address ?? "none"}`,

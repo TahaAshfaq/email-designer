@@ -6,23 +6,66 @@ import { useEffect, useRef, useState } from "react";
 import { FontPicker } from "@/components/FontPicker";
 import { isHex } from "@/lib/email/defaults";
 import { getFont } from "@/lib/email/fonts";
-import { Brand } from "@/lib/email/schema";
+import { Brand, Gradient } from "@/lib/email/schema";
 import { Button, Field, IconButton, Segmented, cx, inputCls } from "../ui";
 
 type Mode = "light" | "dark";
 type TokenKey = "primaryColor" | "secondaryColor" | "accentColor" | "canvasColor" | "inkColor" | "surfaceColor";
 
-const TOKENS: { key: TokenKey; name: string; usage: string; darkOnly?: boolean }[] = [
+const TOKENS: { key: TokenKey; name: string; usage: string; darkOnly?: boolean; optional?: boolean }[] = [
   { key: "primaryColor", name: "Primary", usage: "Buttons, links and solid brand bands" },
-  { key: "secondaryColor", name: "Secondary", usage: "Tinted section backgrounds" },
-  { key: "accentColor", name: "Accent", usage: "Small highlights and badges" },
+  { key: "secondaryColor", name: "Secondary", usage: "Tinted section backgrounds", optional: true },
+  { key: "accentColor", name: "Accent", usage: "Small highlights and badges", optional: true },
   { key: "canvasColor", name: "Page background", usage: "Behind the email card" },
   { key: "surfaceColor", name: "Card background", usage: "The email itself in dark mode", darkOnly: true },
   { key: "inkColor", name: "Text", usage: "Headings and body text" },
 ];
 
 /** One editable colour token: swatch picker + hex field. */
-function TokenRow({ name, usage, value, onChange }: { name: string; usage: string; value: string; onChange: (v: string) => void }) {
+/** An optional colour the brand doesn't use: shown as "Not used", with Add. */
+function UnusedRow({ name, usage, onAdd }: { name: string; usage: string; onAdd: () => void }) {
+  return (
+    <div className="flex items-center gap-3 rounded-xl px-2 py-1.5">
+      <span className="h-8 w-8 shrink-0 rounded-lg border-2 border-dashed border-zinc-300" />
+      <div className="min-w-0 flex-1">
+        <div className="text-[13px] font-medium text-zinc-500">{name} <span className="font-normal text-zinc-400">· not used</span></div>
+        <div className="truncate text-[11.5px] text-zinc-400">{usage}. Your primary is used instead.</div>
+      </div>
+      <Button size="sm" variant="secondary" onClick={onAdd}>+ Add</Button>
+    </div>
+  );
+}
+
+/** The brand gradient: 2–3 colour stops and an angle. */
+function GradientEditor({ value, onChange }: { value: Gradient; onChange: (g: Gradient) => void }) {
+  const css = `linear-gradient(${value.angle}deg, ${value.stops.join(", ")})`;
+  return (
+    <div className="ml-11 mt-1 rounded-xl bg-zinc-50 p-3 ring-1 ring-zinc-100">
+      <div className="h-8 rounded-lg ring-1 ring-zinc-900/10" style={{ background: css }} />
+      <div className="mt-3 flex items-center gap-2">
+        {value.stops.map((c, i) => (
+          <label key={i} className="relative h-8 w-8 cursor-pointer overflow-hidden rounded-lg ring-1 ring-zinc-900/10" style={{ background: c }} title={`Stop ${i + 1}`}>
+            <input type="color" value={c} aria-label={`Gradient stop ${i + 1}`} className="absolute inset-0 cursor-pointer opacity-0"
+              onChange={(e) => onChange({ ...value, stops: value.stops.map((x, j) => (j === i ? e.target.value : x)) })} />
+          </label>
+        ))}
+        {value.stops.length < 3 ? (
+          <Button size="sm" variant="ghost" onClick={() => onChange({ ...value, stops: [...value.stops, value.stops[value.stops.length - 1]!] })}>+ Stop</Button>
+        ) : (
+          <Button size="sm" variant="ghost" onClick={() => onChange({ ...value, stops: value.stops.slice(0, 2) })}>− Stop</Button>
+        )}
+        <label className="ml-auto flex items-center gap-2 text-[12px] text-zinc-500">
+          Angle
+          <input type="range" min={0} max={360} step={15} value={value.angle} aria-label="Gradient angle" onChange={(e) => onChange({ ...value, angle: +e.target.value })} className="w-24 accent-brand-600" />
+          <span className="w-9 tabular-nums">{value.angle}°</span>
+        </label>
+      </div>
+      <p className="mt-2 text-[11px] leading-snug text-zinc-400">Used on buttons and brand-color bands. Email apps that can&apos;t show gradients get your solid primary.</p>
+    </div>
+  );
+}
+
+function TokenRow({ name, usage, value, onChange, onRemove }: { name: string; usage: string; value: string; onChange: (v: string) => void; onRemove?: () => void }) {
   const [text, setText] = useState(value);
   const [prev, setPrev] = useState(value);
   if (prev !== value) {
@@ -45,6 +88,7 @@ function TokenRow({ name, usage, value, onChange }: { name: string; usage: strin
         onBlur={() => setText(value)}
         className="w-[92px] rounded-lg border border-zinc-200 bg-white px-2 py-1.5 font-mono text-[12px] uppercase text-zinc-700 focus:border-brand-400 focus:outline-none focus:ring-3 focus:ring-brand-500/15"
       />
+      {onRemove && <IconButton label={`Stop using ${name.toLowerCase()}`} onClick={onRemove}><Trash2 size={13} /></IconButton>}
     </div>
   );
 }
@@ -53,7 +97,9 @@ function TokenRow({ name, usage, value, onChange }: { name: string; usage: strin
 function TokenPreview({ b, mode }: { b: Brand; mode: Mode }) {
   const c = mode === "dark"
     ? { ...b.dark }
-    : { primaryColor: b.primaryColor, secondaryColor: b.secondaryColor, accentColor: b.accentColor, canvasColor: b.canvasColor, inkColor: b.inkColor, surfaceColor: "#FFFFFF" };
+    : { primaryColor: b.primaryColor, secondaryColor: b.secondaryColor ?? b.primaryColor, accentColor: b.accentColor ?? b.primaryColor, canvasColor: b.canvasColor, inkColor: b.inkColor, surfaceColor: "#FFFFFF" };
+  if (mode === "dark") { if (!b.secondaryColor) c.secondaryColor = c.primaryColor; if (!b.accentColor) c.accentColor = c.primaryColor; }
+  const fill = b.gradient ? `linear-gradient(${b.gradient.angle}deg, ${b.gradient.stops.join(", ")})` : c.primaryColor;
   return (
     <div className="rounded-xl p-3 ring-1 ring-zinc-900/5" style={{ background: c.canvasColor }}>
       <div className="overflow-hidden rounded-lg" style={{ background: c.surfaceColor }}>
@@ -63,7 +109,7 @@ function TokenPreview({ b, mode }: { b: Brand; mode: Mode }) {
           </div>
           <div className="text-[15px] font-semibold leading-snug" style={{ color: c.inkColor, fontFamily: getFont(b.headingFont).stack }}>Your headline here</div>
           <div className="mt-1 text-[11.5px] opacity-75" style={{ color: c.inkColor, fontFamily: getFont(b.bodyFont).stack }}>A line of body text in your brand voice.</div>
-          <span className="mt-2.5 inline-block rounded-md px-2.5 py-1 text-[11px] font-semibold text-white" style={{ background: c.primaryColor, fontFamily: getFont(b.buttonFont ?? b.bodyFont).stack }}>Get started</span>
+          <span className="mt-2.5 inline-block rounded-md px-2.5 py-1 text-[11px] font-semibold text-white" style={{ background: fill, fontFamily: getFont(b.buttonFont ?? b.bodyFont).stack }}>Get started</span>
         </div>
         <div className="px-4 py-2 text-[10.5px]" style={{ background: `color-mix(in srgb, ${c.secondaryColor} ${mode === "dark" ? 18 : 12}%, ${c.surfaceColor})`, color: c.inkColor }}>
           Tinted section
@@ -137,7 +183,11 @@ export function BrandDialog({ brand, onSave, onClose }: { brand: Brand; onSave: 
   const set = <K extends keyof Brand>(k: K, v: Brand[K]) => setB((x) => ({ ...x, [k]: v }));
   const setToken = (k: TokenKey, v: string) =>
     setB((x) => (mode === "dark" ? { ...x, dark: { ...x.dark, [k]: v } } : k === "surfaceColor" ? x : { ...x, [k]: v }));
-  const tokenValue = (k: TokenKey): string => (mode === "dark" ? b.dark[k] : k === "surfaceColor" ? "#FFFFFF" : b[k]);
+  const tokenValue = (k: TokenKey): string => (mode === "dark" ? b.dark[k] : k === "surfaceColor" ? "#FFFFFF" : (b[k] ?? b.primaryColor));
+  // Optional roles (secondary, accent) exist for the whole brand: removing one removes it in dark mode too.
+  const roleUsed = (k: TokenKey) => (k === "secondaryColor" || k === "accentColor" ? b[k] !== null : true);
+  const setRole = (k: "secondaryColor" | "accentColor", on: boolean) =>
+    setB((x) => ({ ...x, [k]: on ? (k === "secondaryColor" ? "#8B5CF6" : "#F59E0B") : null }));
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -188,9 +238,31 @@ export function BrandDialog({ brand, onSave, onClose }: { brand: Brand; onSave: 
             </div>
             <div className="grid gap-4 sm:grid-cols-[1fr_200px]">
               <div className="space-y-0.5">
-                {TOKENS.filter((t) => mode === "dark" || !t.darkOnly).map((t) => (
-                  <TokenRow key={`${mode}-${t.key}`} name={t.name} usage={t.usage} value={tokenValue(t.key)} onChange={(v) => setToken(t.key, v)} />
-                ))}
+                {TOKENS.filter((t) => mode === "dark" || !t.darkOnly).map((t) => {
+                  const optional = t.optional && (t.key === "secondaryColor" || t.key === "accentColor") ? t.key : null;
+                  if (optional && !roleUsed(t.key)) {
+                    return mode === "dark" ? null : <UnusedRow key={`${mode}-${t.key}`} name={t.name} usage={t.usage} onAdd={() => setRole(optional, true)} />;
+                  }
+                  return (
+                    <div key={`${mode}-${t.key}`}>
+                      <TokenRow name={t.name} usage={t.usage} value={tokenValue(t.key)} onChange={(v) => setToken(t.key, v)}
+                        onRemove={optional && mode === "light" ? () => setRole(optional, false) : undefined} />
+                      {t.key === "primaryColor" && mode === "light" && (
+                        <div className="ml-11 flex items-center gap-2 pb-1">
+                          <button type="button" role="switch" aria-checked={!!b.gradient} aria-label="Use a gradient for the primary"
+                            onClick={() => setB((x) => ({ ...x, gradient: x.gradient ? null : { angle: 135, stops: [x.primaryColor, x.accentColor ?? x.secondaryColor ?? "#EC4899"] } }))}
+                            className={cx("relative h-[18px] w-[30px] shrink-0 rounded-full transition-colors", b.gradient ? "bg-brand-500" : "bg-zinc-200")}>
+                            <span className={cx("absolute top-[2px] h-[14px] w-[14px] rounded-full bg-white shadow transition-all", b.gradient ? "left-[14px]" : "left-[2px]")} />
+                          </button>
+                          <span className="text-[12px] text-zinc-600">Gradient</span>
+                        </div>
+                      )}
+                      {t.key === "primaryColor" && mode === "light" && b.gradient && (
+                        <GradientEditor value={b.gradient} onChange={(g) => setB((x) => ({ ...x, gradient: g }))} />
+                      )}
+                    </div>
+                  );
+                })}
               </div>
               <div className="sm:pt-1.5">
                 <TokenPreview b={b} mode={mode} />

@@ -2,10 +2,10 @@
 
 | Task | What | Plan (days) | My estimate | Implemented | Left | Status |
 |---|---|---|---|---|---|---|
-| A1 | Vitest setup; `AuthUser`/`AuthProvider` types; preview provider wrapping `session.ts` | 0.25 | 0.25 | 0.25 | 0 | done (awaiting commit) |
-| A2 | Supabase clients (server/browser) + `src/proxy.ts` session refresh; provider switch by env | 0.25 | 0.25 | 0 | 0.25 | todo |
-| A3 | Auth routes on Supabase: google, callback (new), me, logout, preview 403 | 0.5 | 0.5 | 0 | 0.5 | todo |
-| A4 | `requireUser` (cookie + Bearer) on the 4 protected routes; route-list rule test | 0.25 | 0.25 | 0 | 0.25 | todo |
+| A1 | Vitest setup; `AuthUser`/`AuthProvider` types; preview provider wrapping `session.ts` | 0.25 | 0.25 | 0.25 | 0 | done |
+| A2 | Supabase clients (server/browser) + `src/proxy.ts` session refresh; provider switch by env | 0.25 | 0.25 | 0.25 | 0 | done (awaiting commit) |
+| A3 | Auth routes on Supabase: google, callback (new), me, logout, preview 403 | 0.5 | 0.5 | 0.5 | 0 | done (awaiting commit) |
+| A4 | `requireUser` (cookie + Bearer) on the 4 protected routes; route-list rule test | 0.25 | 0.25 | 0.25 | 0 | done (awaiting commit) |
 | A5 | Frontend: error messages on `/signup`, 401 → `/signup`; email magic link if O-1 | 0.5 | 0.5 | 0 | 0.5 | todo |
 | A6 | `.env.example`, go-live runbook, CLAUDE.md update | 0.25 | 0.25 | 0 | 0.25 | todo |
 | B1 | (Taha) Supabase project + Google provider + env vars; manual checks | — | — | 0 | — | blocked on Taha |

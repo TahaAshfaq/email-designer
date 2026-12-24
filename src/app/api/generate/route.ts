@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { SYSTEM_PROMPT, editMessage, userMessage } from "@/lib/ai/prompt";
 import { normalizeBrand, normalizeDoc } from "@/lib/email/defaults";
+import { requireUser } from "@/lib/auth/require";
 
 export const maxDuration = 300;
 
@@ -58,6 +59,8 @@ function extractJson(text: string): unknown {
 }
 
 export async function POST(req: Request) {
+  const user = await requireUser(req);
+  if (user instanceof Response) return user;
   if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) {
     return NextResponse.json(
       { error: "The Claude API key isn't set. Add ANTHROPIC_API_KEY to the environment (see README) and restart the server." },

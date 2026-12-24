@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { FONTS } from "@/lib/email/fonts";
 import { fetchPublic, findLogo, siteName } from "@/lib/web/fetchPage";
+import { requireUser } from "@/lib/auth/require";
 
 /**
  * Read a website's branding: its name, logo, colours (theme colour, brand-named CSS variables,
@@ -35,6 +36,8 @@ const brandy = (c: RGB) => { const { s, l } = hsl(c); return !neon(c) && s > 0.3
 const hueGap = (a: RGB, b: RGB) => { const d = Math.abs(hsl(a).h - hsl(b).h); return Math.min(d, 360 - d); };
 
 export async function GET(req: Request) {
+  const user = await requireUser(req);
+  if (user instanceof Response) return user;
   const raw = (new URL(req.url).searchParams.get("url") ?? "").trim();
   if (!raw) return NextResponse.json({ error: "Add your website first." }, { status: 400 });
   let page: Awaited<ReturnType<typeof fetchPublic>>;

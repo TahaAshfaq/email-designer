@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { fetchPublic, findLogo, siteName } from "@/lib/web/fetchPage";
+import { requireUser } from "@/lib/auth/require";
 
 /**
  * Find a company's website (and logo) from its name, without a paid search API:
@@ -20,6 +21,8 @@ async function suggestDomains(name: string): Promise<string[]> {
 }
 
 export async function GET(req: Request) {
+  const user = await requireUser(req);
+  if (user instanceof Response) return user;
   const name = (new URL(req.url).searchParams.get("name") ?? "").trim().slice(0, 80);
   if (name.length < 2) return NextResponse.json({ error: "Type your company name." }, { status: 400 });
   const s = slug(name);

@@ -12,9 +12,14 @@
 | D-008 | 2026-12-24 | (O-4) Existing testers redo onboarding once, since their user id changes | Taha (accepted default) | MVP testing; no data worth migrating |
 | D-009 | 2026-12-24 | (O-5) D-004 accepted: use Supabase-issued JWTs, not our own | Taha (accepted default) | See D-004 |
 | D-010 | 2026-12-24 | (O-6) Moot: work is now local, so Taha commits; Claude stages and proposes the message | Taha (accepted default) | Local session reaches the repo directly |
+| D-011 | 2026-12-24 | Vitest 4, not 5: Vitest 5 needs `@types/node` ≥ 22 and the project is on 20 | Claude (A1) | Additive; no upgrade of existing dependencies |
+| D-012 | 2026-12-24 | Route handlers use a per-request Supabase client (`createRequestSupabase`) that collects auth cookies and applies them to the response actually returned (redirects included), instead of `next/headers` cookies. The proxy runs on API routes too, so a session is refreshed before a handler reads it. The browser client (`supabase/client.ts`) is left for A5, only if the magic link needs it | Claude (A2) | One code path for proxy, routes and tests; refresh tokens are single-use, so refreshed cookies must never be dropped |
+| D-013 | 2026-12-24 | Sign-out ends this browser's session only (`scope: "local"`), not the user's other devices | Claude (A2), Taha to confirm | Matches today's behaviour (cookie only) |
+| D-014 | 2026-12-24 | `src/lib/auth/routes.ts` lists access per route **and method**. `GET /api/generate` (model name and cost estimate for the editor) stays public; `POST` is protected | Claude (A4), Taha to confirm | Costs nothing; the editor reads it on load |
+| D-015 | 2026-12-24 | `upload/client` is protected on every call. It has no `onUploadCompleted`, so Vercel Blob never calls it without a user. If that callback is added later, the `blob.upload-completed` event must be let through (it is signed by Blob) | Claude (A4) | Avoids a silent break later |
 
 ## Open decisions
-None for FR-001 (O-1 … O-6 answered in D-005 … D-010).
+None for FR-001 (O-1 … O-6 answered in D-005 … D-010). D-013 and D-014 are Claude's calls during A2–A4, waiting on Taha's OK.
 
 ## Before launch (after MVP)
 - Remove the preview sign-in (`/api/auth/preview`, the preview provider, the Signup button) per D-006.

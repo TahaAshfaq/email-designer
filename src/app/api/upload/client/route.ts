@@ -1,11 +1,14 @@
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { NextResponse } from "next/server";
+import { requireUser } from "@/lib/auth/require";
 
 /**
  * Token route for direct browser-to-Blob uploads (videos and PDFs). Video files are too large to pass through
  * a server function (4.5 MB request limit), so the browser uploads them straight to Blob.
  */
 export async function POST(req: Request) {
+  const user = await requireUser(req);
+  if (user instanceof Response) return user;
   if (!process.env.BLOB_READ_WRITE_TOKEN) {
     return NextResponse.json({ error: "Uploads aren't set up on this server yet." }, { status: 503 });
   }

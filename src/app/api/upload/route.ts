@@ -1,5 +1,6 @@
 import { put } from "@vercel/blob";
 import { NextResponse } from "next/server";
+import { requireUser } from "@/lib/auth/require";
 
 /**
  * Upload a logo or image to Vercel Blob and return its public URL. Emails need images at a
@@ -14,6 +15,8 @@ const TYPES: Record<string, string> = {
 const MAX_BYTES = 2 * 1024 * 1024;
 
 export async function POST(req: Request) {
+  const user = await requireUser(req);
+  if (user instanceof Response) return user;
   if (!process.env.BLOB_READ_WRITE_TOKEN) {
     return NextResponse.json({ error: "Image uploads aren't set up on this server yet." }, { status: 503 });
   }

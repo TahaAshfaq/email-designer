@@ -12,28 +12,31 @@ Emolu is an AI email designer. A person describes an email (or pastes their text
 
 - Next.js 16.5 App Router with `cacheComponents` (use `"use cache"` in functions; no route-segment `runtime` config). Read `node_modules/next/dist/docs/` before using unfamiliar Next APIs.
 - TypeScript, Tailwind v4, lucide-react, zod v4, mjml 5 (server-side), `@anthropic-ai/sdk`, `@vercel/blob`.
-- Check work with `npx tsc --noEmit` and `npx eslint src`. Dev server: `npx next dev -p 3000`. Browser checks with Playwright (preinstalled in cloud sessions); hide the Next dev badge with `nextjs-portal{display:none!important}`.
+- Check work with `npx tsc --noEmit`, `npx eslint src` and `npm test` (Vitest; Supabase and other external services are faked in `test/`). On a fresh clone run `npm ci` and `npx next typegen` once, or `tsc` fails on `LayoutProps`. Dev server: `npx next dev -p 3000`. Browser checks with Playwright (preinstalled in cloud sessions); hide the Next dev badge with `nextjs-portal{display:none!important}`.
 - The AI never writes HTML: it returns an `EmailDoc` JSON (`src/lib/email/schema.ts`) and the renderer (`src/lib/email/render.ts`, `tokens.ts`) turns it into MJML → HTML.
 
 ## Environment variables (on Vercel, encrypted)
 
-`ANTHROPIC_API_KEY`, `CLAUDE_MODEL` (currently `claude-haiku-5-5` while testing), `AUTH_SECRET` (signs the session cookie), `BLOB_READ_WRITE_TOKEN` (uploads). Not set yet: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (real Google sign-in; redirect URIs `https://email-designer-xi.vercel.app/api/auth/callback/google` and `http://localhost:3000/api/auth/callback/google`).
+`ANTHROPIC_API_KEY`, `CLAUDE_MODEL` (currently `claude-haiku-5-5` while testing), `AUTH_SECRET` (signs the preview session cookie), `BLOB_READ_WRITE_TOKEN` (uploads). Not set yet: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (real accounts; setup in `docs/platform/runbooks/FR-001-GO-LIVE.md`). The old `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` custom flow is superseded by Supabase and not needed. All variables are listed in `.env.example`.
 
 - Never put keys in code, commits or chat. Changing an env var needs a production redeploy to take effect.
 - Do not trigger paid AI runs (generate/edit) on the user's behalf without their confirmation.
 
 ## Data and accounts
 
-- No database. The session is a signed cookie `emolu_session` (HMAC-SHA256 with `AUTH_SECRET`).
+- No database yet (FR-002). Auth has two modes, picked by env (`src/lib/auth/provider.ts`):
+  - **Supabase** (both `NEXT_PUBLIC_SUPABASE_*` set): Google or email magic link; session in `sb-…` cookies, verified with `getClaims()`; `src/proxy.ts` refreshes it on every request. A Bearer JWT also works for API clients.
+  - **Preview** (otherwise, today's production): the signed cookie `emolu_session` (HMAC-SHA256 with `AUTH_SECRET`). MVP only: to be removed once the MVP is done (D-006).
+- Protected API routes (generate POST, upload, upload/client, brand/extract, company/lookup) start with `requireUser` and return 401 otherwise. Every API route must be listed in `src/lib/auth/routes.ts` as public or protected; a test enforces it. No rate limits yet (FR-002).
 - Profile, brand, current email and clipboard live in browser localStorage: `aed.profile.v1`, `aed.brand.v1`, `aed.doc.v1`, `aed.clip.v1`, `aed.name.v1`.
 - To redo onboarding, the user opens `/reset` (clears `aed.*` keys, signs out, goes to `/signup`). Account data can't be cleared from the server.
-- Until Google is configured, `/api/auth/preview` gives a preview sign-in (it returns 403 once Google is configured).
+- Until Supabase is configured, `/api/auth/preview` gives a preview sign-in (it returns 403 once Supabase or the old Google flow is configured).
 
 ## Where things live
 
 - Landing: `src/app/page.tsx`, `src/components/landing/` (`HeroSky.tsx` + `skyArt.ts`, `EmailJourney.tsx` before/scan/after demo, `Plane.tsx`, `Reveal.tsx`). Showcase thumbnails in `public/showcase/*.webp` (made by `scripts/showcase-thumbs.js`), data in `src/lib/landing/showcase.ts`, renders from `src/app/api/showcase`.
 - Landing brand: Fredoka (`font-fun`) + Poppins (`font-display`); candy pink scale (#FFF4FE … #C50DBF), ocean blue scale (#F1FDFF … #1272C8), ink #1D1135. Playful (Gamma / Duolingo feel). Gradient pill buttons (`pill-copy`, `pill-export`, `pill-solo`). Headline "Emails shouldn't be boring as fu**".
-- Auth: `src/lib/auth/session.ts`, `src/app/api/auth/{google,callback/google,me,logout,preview}`.
+- Auth: `src/lib/auth/` (`provider.ts`, `require.ts`, `routes.ts`, `redirect.ts`, `client.ts`, `preview.ts` + `session.ts`, `supabase/{env,server,proxy,provider}.ts`), `src/proxy.ts`, `src/app/api/auth/{google,callback,email,me,logout,preview,callback/google}`. Platform docs and decisions: `docs/platform/`.
 - Onboarding: `src/components/onboarding/` (`Onboarding.tsx`, `Signup.tsx`, `StartChooser.tsx`, `ResetAccount.tsx`), `src/lib/onboarding/profile.ts`. Flow: Google signup → company or individual → website (company lookup auto-finds site + logo) → brand (auto-extract or set up later) → address (skippable) → start: paste my email (lock-text toggle) / generate from prompt / 8 templates.
 - Web lookup: `src/lib/web/fetchPage.ts` (blocks private IPs), `src/app/api/company/lookup`, `src/app/api/brand/extract`.
 - Editor: `src/components/studio/` (`Studio.tsx`, `Composer.tsx`, `Inspector.tsx`, `BrandDialog.tsx`, TopBar). No top bar on the empty-state start screens.
@@ -48,7 +51,8 @@ Emolu is an AI email designer. A person describes an email (or pastes their text
 
 ## Open items
 
-- The user needs to create Google OAuth credentials and add the two env vars.
+- FR-001 code is done; Taha sets up Supabase + Google + an SMTP sender from `docs/platform/runbooks/FR-001-GO-LIVE.md` (task B1).
+- Anyone can use the preview sign-in, so in production the protected routes are open to anyone who clicks it until Supabase is on; there are no rate limits until FR-002.
 - A real AI run with lock-text on has not been verified yet.
 - Ideas offered but not accepted: "Start over" button in the editor, dark-mode-only detection in extraction, AI screenshot-based brand extraction, a database for cross-device accounts.
 

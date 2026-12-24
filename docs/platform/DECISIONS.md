@@ -17,6 +17,9 @@
 | D-013 | 2026-12-24 | Sign-out ends this browser's session only (`scope: "local"`), not the user's other devices | Claude (A2), Taha to confirm | Matches today's behaviour (cookie only) |
 | D-014 | 2026-12-24 | `src/lib/auth/routes.ts` lists access per route **and method**. `GET /api/generate` (model name and cost estimate for the editor) stays public; `POST` is protected | Claude (A4), Taha to confirm | Costs nothing; the editor reads it on load |
 | D-015 | 2026-12-24 | `upload/client` is protected on every call. It has no `onUploadCompleted`, so Vercel Blob never calls it without a user. If that callback is added later, the `blob.upload-completed` event must be let through (it is signed by Blob) | Claude (A4) | Avoids a silent break later |
+| D-016 | 2026-12-24 | Email sign-in goes through a server route (`POST /api/auth/email`, public) rather than a browser Supabase client, so `supabase/client.ts` isn't needed. `/api/auth/me` gains an additive `emailSignIn` flag so the form only shows when Supabase is configured | Claude (A5) | One server code path; the existing response shape is unchanged |
+| D-017 | 2026-12-24 | A 401 from a protected route sends the user to `/signup?error=expired`; localStorage (email, brand, profile) is kept. Not covered: uploads through `@vercel/blob`'s client (`upload/client`), which show the upload error instead | Claude (A5) | The Blob client hides the status code |
+| D-018 | 2026-12-24 | Supabase's built-in email only reaches members of the Supabase organisation (about 2/hour), so a custom SMTP sender is part of go-live (runbook step 4) | Claude (A6), from Supabase docs | Without it the magic link fails for real users |
 
 ## Open decisions
 None for FR-001 (O-1 … O-6 answered in D-005 … D-010). D-013 and D-014 are Claude's calls during A2–A4, waiting on Taha's OK.

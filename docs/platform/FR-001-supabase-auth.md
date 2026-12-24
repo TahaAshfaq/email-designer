@@ -38,6 +38,8 @@ People sign in to Emolu with a real account (Google, and email if agreed) manage
 - `tsc`, `eslint`, and `vitest` pass; a test fails if a new API route isn't listed as public or protected.
 
 ## 8. Open questions (Taha to answer)
+**Answered 2026-12-24:** all proposals accepted (D-005 … D-010). O-2 adds: remove the preview sign-in once the MVP is done (D-006).
+
 - **O-1** Email sign-in too? *Proposal:* yes, magic link (no passwords to manage), small UI addition.
 - **O-2** Preview sign-in once Supabase is configured? *Proposal:* only when Supabase env vars are missing (local dev / today's prod). Never alongside real auth.
 - **O-3** Which routes need sign-in? *Proposal:* generate, upload, brand/extract, company/lookup. Leave render, showcase, video-info public (cheap, used by the landing page).

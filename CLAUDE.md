@@ -51,3 +51,15 @@ Emolu is an AI email designer. A person describes an email (or pastes their text
 - The user needs to create Google OAuth credentials and add the two env vars.
 - A real AI run with lock-text on has not been verified yet.
 - Ideas offered but not accepted: "Start over" button in the editor, dark-mode-only detection in extraction, AI screenshot-based brand extraction, a database for cross-device accounts.
+
+## Working agreements (platform work, from FR-001)
+
+- Flow: FR → spec → plan → tasks → implementation; backend first, then frontend. Docs in `docs/platform/` (start with its `README.md`; background in `CLAUDE-CONTEXT.md`).
+- One task at a time from the tasks file; stop after each task and wait for "committed".
+- Additive changes only; do not change existing behaviour unless the task says so.
+- Never commit or push. Stage by explicit path; show the staged list and a commit message (one line per bullet).
+- Never print or commit secrets or .env values.
+- Migrations: show the SQL first, wait for approval, never edit an applied migration.
+- No live or paid API calls without a written plan, a hard cap and an explicit go.
+- Fake external services in tests. Gates before staging: `npx tsc --noEmit`, `npx eslint src`, tests; UI changes also checked in a real browser.
+- Log every decision in `docs/platform/DECISIONS.md`; update the tasks tracker after each task. Ask before resolving an open question; propose a default.

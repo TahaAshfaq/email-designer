@@ -4,7 +4,7 @@ What was found and agreed in the cloud session that started this module, so a lo
 
 ## How the project was built so far
 - All earlier commits were made by Claude Code **cloud sessions**: each cloned the repo into a temporary container, worked, pushed to GitHub, and Vercel deployed `main`. Nothing ran on Taha's machine.
-- From FR-001 on, work moves to a **local** session in `C:\Raheel\taha proj\email-designer`: Taha commits himself, Supabase is reachable, and `.env.local` stays local. (Cloud containers can't reach `*.supabase.co`.)
+- From FR-001 on, work moves to a **local** session in `C:\Raheel\taha proj\email-designer`: Taha commits, Supabase is reachable, and `.env.local` stays local. (Cloud containers can't reach `*.supabase.co`.)
 
 ## Architecture in short
 - One Next.js 16.5 app on Vercel: landing, editor (`/app`), onboarding, and API routes in `src/app/api/`.

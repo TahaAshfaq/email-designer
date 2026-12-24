@@ -11,6 +11,7 @@ import { BrandDialog } from "@/components/studio/BrandDialog";
 import { Plane } from "@/components/landing/Plane";
 import { BLUE_CLOUDS } from "@/components/landing/skyArt";
 import { StartChooser } from "./StartChooser";
+import { signedOutRedirect } from "@/lib/auth/client";
 
 type Step = "kind" | "company" | "website" | "brand" | "address" | "start";
 const STOPS: { key: Step[]; label: string }[] = [
@@ -154,7 +155,9 @@ export function Onboarding() {
     const t = setTimeout(async () => {
       setLooking(true);
       try {
-        const r = await (await fetch(`/api/company/lookup?name=${encodeURIComponent(company.trim())}`)).json();
+        const res = await fetch(`/api/company/lookup?name=${encodeURIComponent(company.trim())}`);
+        if (signedOutRedirect(res)) return;
+        const r = await res.json();
         if (id !== lookupId.current) return;
         if (r.website) { setWebsite(r.website); setLogoUrl(r.logoUrl); }
       } catch {}
@@ -171,6 +174,7 @@ export function Onboarding() {
       setExtract({ status: "loading" });
       try {
         const res = await fetch(`/api/brand/extract?url=${encodeURIComponent(normalizeSite(website)!)}`);
+        if (signedOutRedirect(res)) return;
         const r = await res.json();
         if (!res.ok) throw new Error(r.error ?? "We couldn't read that website.");
         setExtract({ status: "done", data: r });

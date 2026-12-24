@@ -6,6 +6,7 @@
  * video's thumbnail, with a play button) that links to the video.
  */
 import { upload } from "@vercel/blob/client";
+import { signedOutRedirect } from "@/lib/auth/client";
 
 export type AttachmentKind = "image" | "video" | "file";
 
@@ -88,6 +89,7 @@ async function postImage(blob: Blob, name: string): Promise<string> {
   const fd = new FormData();
   fd.append("file", new File([blob], name, { type: blob.type }));
   const r = await fetch("/api/upload", { method: "POST", body: fd });
+  if (signedOutRedirect(r)) throw new Error("Your session ended. Please sign in again.");
   const j = (await r.json().catch(() => ({}))) as { url?: string; error?: string };
   if (!r.ok || !j.url) throw new Error(j.error ?? "Upload failed");
   return j.url;

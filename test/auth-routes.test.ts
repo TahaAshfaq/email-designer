@@ -8,6 +8,7 @@ const callback = await import("@/app/api/auth/callback/route");
 const google = await import("@/app/api/auth/google/route");
 const me = await import("@/app/api/auth/me/route");
 const logout = await import("@/app/api/auth/logout/route");
+const email = await import("@/app/api/auth/email/route");
 const preview = await import("@/app/api/auth/preview/route");
 const { SESSION_COOKIE, signSession } = await import("@/lib/auth/session");
 
@@ -129,12 +130,13 @@ describe("GET /api/auth/me", () => {
     expect(body).toEqual({
       user: { sub: "11111111-1111-1111-1111-111111111111", email: "taha@example.com", name: "Taha A", picture: "https://lh3.example.com/a.png" },
       googleConfigured: true,
+      emailSignIn: true,
     });
   });
 
   it("with Supabase: null when signed out", async () => {
     withSupabase();
-    expect(await (await me.GET(get("/api/auth/me"))).json()).toEqual({ user: null, googleConfigured: true });
+    expect(await (await me.GET(get("/api/auth/me"))).json()).toEqual({ user: null, googleConfigured: true, emailSignIn: true });
   });
 
   it("without Supabase: the preview session, exactly as before", async () => {
@@ -142,7 +144,7 @@ describe("GET /api/auth/me", () => {
     const token = await signSession({ sub: "preview", email: null, name: null, picture: null, preview: true });
     const res = await me.GET(get("/api/auth/me", { cookie: `${SESSION_COOKIE}=${token}` }));
     expect(res.headers.get("cache-control")).toBe("no-store");
-    expect(await res.json()).toEqual({ user: { sub: "preview", email: null, name: null, picture: null, preview: true }, googleConfigured: false });
+    expect(await res.json()).toEqual({ user: { sub: "preview", email: null, name: null, picture: null, preview: true }, googleConfigured: false, emailSignIn: false });
   });
 });
 
@@ -183,5 +185,60 @@ describe("POST /api/auth/preview", () => {
     vi.stubEnv("GOOGLE_CLIENT_ID", "id");
     vi.stubEnv("GOOGLE_CLIENT_SECRET", "secret");
     expect((await preview.POST(post("/api/auth/preview"))).status).toBe(403);
+  });
+});
+
+describe("POST /api/auth/email", () => {
+  const send = (body: unknown) =>
+    email.POST(new Request(`${ORIGIN}/api/auth/email`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }));
+
+  it("sends a magic link that returns through the callback, and keeps the PKCE cookie", async () => {
+    withSupabase();
+    fake.auth.signInWithOtp.mockImplementationOnce(async () => {
+      await fake.setCookies([{ name: "sb-test-auth-token-code-verifier", value: "v", options: { path: "/" } }]);
+      return { data: {}, error: null };
+    });
+    const res = await send({ email: "  Taha@Example.com " });
+    expect(res.status).toBe(200);
+    expect(fake.auth.signInWithOtp).toHaveBeenCalledWith({
+      email: "taha@example.com",
+      options: { emailRedirectTo: `${ORIGIN}/api/auth/callback?next=%2Fonboarding` },
+    });
+    expect(res.cookies.get("sb-test-auth-token-code-verifier")?.value).toBe("v");
+  });
+
+  it("keeps next same-site", async () => {
+    withSupabase();
+    await send({ email: "a@b.co", next: "https://evil.com" });
+    expect(fake.auth.signInWithOtp.mock.calls[0][0]).toMatchObject({ options: { emailRedirectTo: `${ORIGIN}/api/auth/callback?next=%2Fonboarding` } });
+  });
+
+  it.each([{}, { email: "" }, { email: "not-an-email" }, { email: `${"a".repeat(250)}@b.co` }, null])("400 for a bad body (%j), without calling Supabase", async (body) => {
+    withSupabase();
+    const res = await send(body);
+    expect(res.status).toBe(400);
+    expect(fake.auth.signInWithOtp).not.toHaveBeenCalled();
+  });
+
+  it("passes Supabase's email rate limit on as 429", async () => {
+    withSupabase();
+    fake.auth.signInWithOtp.mockResolvedValueOnce({ data: null, error: Object.assign(new Error("rate"), { status: 429, code: "over_email_send_rate_limit" }) });
+    const res = await send({ email: "a@b.co" });
+    expect(res.status).toBe(429);
+    expect((await res.json()).error).toMatch(/Too many/);
+  });
+
+  it("502 when Supabase fails or is unreachable", async () => {
+    withSupabase();
+    fake.auth.signInWithOtp.mockResolvedValueOnce({ data: null, error: Object.assign(new Error("smtp"), { status: 500 }) });
+    expect((await send({ email: "a@b.co" })).status).toBe(502);
+    fake.auth.signInWithOtp.mockRejectedValueOnce(new Error("offline"));
+    expect((await send({ email: "a@b.co" })).status).toBe(502);
+  });
+
+  it("503 without Supabase", async () => {
+    withoutSupabase();
+    expect((await send({ email: "a@b.co" })).status).toBe(503);
+    expect(fake.createServerClient).not.toHaveBeenCalled();
   });
 });

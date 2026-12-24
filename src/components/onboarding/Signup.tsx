@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import { Loader2, MailCheck } from "lucide-react";
 import { Plane } from "@/components/landing/Plane";
 import { fetchMe } from "@/lib/onboarding/profile";
 
@@ -14,6 +14,7 @@ const ERRORS: Record<string, string> = {
   profile: "We couldn't read your Google profile. Please try again.",
   network: "Couldn't reach Google. Check your connection and try again.",
   "google-not-configured": "Google sign-in isn't set up on this server yet.",
+  expired: "Your session ended. Please sign in again.",
 };
 
 function GoogleG() {
@@ -28,7 +29,9 @@ function GoogleG() {
 }
 
 export function Signup() {
-  const [state, setState] = useState<{ ready: boolean; google: boolean }>({ ready: false, google: false });
+  const [state, setState] = useState<{ ready: boolean; google: boolean; email: boolean }>({ ready: false, google: false, email: false });
+  const [email, setEmail] = useState("");
+  const [sentTo, setSentTo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
@@ -37,7 +40,7 @@ export function Signup() {
     const e = new URLSearchParams(location.search).get("error");
     fetchMe().then((me) => {
       if (me.user) { location.replace("/onboarding"); return; }
-      setState({ ready: true, google: me.googleConfigured });
+      setState({ ready: true, google: me.googleConfigured, email: !!me.emailSignIn });
       if (e) setError(ERRORS[e] ?? "Something went wrong. Please try again.");
     });
   }, []);
@@ -47,6 +50,21 @@ export function Signup() {
     const r = await fetch("/api/auth/preview", { method: "POST" });
     if (r.ok) router.push("/onboarding");
     else { setBusy(false); setError("Preview sign-in isn't available."); }
+  };
+
+  const sendLink = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await fetch("/api/auth/email", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email }) });
+      const j = (await r.json().catch(() => ({}))) as { error?: string };
+      if (r.ok) setSentTo(email.trim());
+      else setError(j.error ?? "We couldn't send the email. Please try again.");
+    } catch {
+      setError("We couldn't send the email. Check your connection and try again.");
+    }
+    setBusy(false);
   };
 
   return (
@@ -64,10 +82,28 @@ export function Signup() {
 
         {!state.ready ? (
           <div className="mt-9 grid h-14 place-items-center"><Loader2 className="animate-spin text-candy-600" /></div>
+        ) : sentTo ? (
+          <div className="mt-9 rounded-2xl bg-ocean-50 px-5 py-5 text-left">
+            <div className="flex items-center gap-2 font-fun text-[18px] font-semibold"><MailCheck size={20} className="text-ocean-700" /> Check your inbox</div>
+            <p className="mt-2 text-[14.5px] text-ink/70">We sent a sign-in link to <strong className="break-all">{sentTo}</strong>. Open it in this browser to continue.</p>
+            <button type="button" onClick={() => { setSentTo(null); setError(null); }} className="mt-3 text-[13.5px] font-medium text-candy-600 hover:underline">Use a different email</button>
+          </div>
         ) : state.google ? (
-          <a href="/api/auth/google" className="btn3d btn3d-white mt-9 h-14 w-full gap-3 text-[17px]">
-            <GoogleG /> Continue with Google
-          </a>
+          <>
+            <a href="/api/auth/google" className="btn3d btn3d-white mt-9 h-14 w-full gap-3 text-[17px]">
+              <GoogleG /> Continue with Google
+            </a>
+            {state.email && (
+              <form onSubmit={sendLink} className="mt-6">
+                <div className="mb-4 flex items-center gap-3 text-[13px] text-ink/40"><span className="h-px flex-1 bg-[#EFE3F3]" />or<span className="h-px flex-1 bg-[#EFE3F3]" /></div>
+                <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@company.com" aria-label="Email address"
+                  className="h-14 w-full rounded-2xl border-2 border-[#EFE3F3] bg-white px-5 font-display text-[17px] text-ink outline-none transition placeholder:text-ink/30 focus:border-candy-400 focus:ring-4 focus:ring-candy-100" />
+                <button type="submit" disabled={busy || !email.trim()} className="btn3d btn3d-pink mt-3 h-12 w-full text-[16px] disabled:opacity-60">
+                  {busy ? <Loader2 size={17} className="animate-spin" /> : "Email me a sign-in link"}
+                </button>
+              </form>
+            )}
+          </>
         ) : (
           <>
             <button type="button" disabled className="btn3d btn3d-white mt-9 h-14 w-full cursor-not-allowed gap-3 text-[17px] opacity-50">

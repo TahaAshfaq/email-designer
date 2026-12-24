@@ -9,6 +9,7 @@ export type Access = "public" | "protected";
 export const API_ROUTES: Record<string, Partial<Record<HttpMethod, Access>>> = {
   "auth/callback": { GET: "public" },
   "auth/callback/google": { GET: "public" },
+  "auth/email": { POST: "public" },
   "auth/google": { GET: "public" },
   "auth/logout": { POST: "public" },
   "auth/me": { GET: "public" },

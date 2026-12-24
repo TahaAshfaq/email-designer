@@ -19,7 +19,7 @@ export function saveProfile(p: Profile) {
   localStorage.setItem(KEY, JSON.stringify(p));
 }
 
-export interface Me { user: { sub: string; name: string | null; email: string | null; picture: string | null; preview?: boolean } | null; googleConfigured: boolean }
+export interface Me { user: { sub: string; name: string | null; email: string | null; picture: string | null; preview?: boolean } | null; googleConfigured: boolean; emailSignIn?: boolean }
 export async function fetchMe(): Promise<Me> {
   try { return await (await fetch("/api/auth/me", { cache: "no-store" })).json(); } catch { return { user: null, googleConfigured: false }; }
 }

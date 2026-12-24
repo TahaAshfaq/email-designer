@@ -8,6 +8,7 @@ import { isHex } from "@/lib/email/defaults";
 import { getFont } from "@/lib/email/fonts";
 import { Brand, Gradient } from "@/lib/email/schema";
 import { Button, Field, IconButton, Segmented, cx, inputCls } from "../ui";
+import { signedOutRedirect } from "@/lib/auth/client";
 
 type Mode = "light" | "dark";
 type TokenKey = "primaryColor" | "secondaryColor" | "accentColor" | "canvasColor" | "inkColor" | "surfaceColor";
@@ -133,6 +134,7 @@ function LogoField({ value, onChange }: { value: string | null; onChange: (v: st
       const body = new FormData();
       body.append("file", f);
       const res = await fetch("/api/upload", { method: "POST", body });
+      if (signedOutRedirect(res)) return;
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error ?? "Upload failed.");
       onChange(json.url);

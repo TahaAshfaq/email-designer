@@ -24,6 +24,7 @@ import { useRouter } from "next/navigation";
 import { SectionInspector, ThemeInspector } from "./Inspector";
 import { AiPanel, ChatTurn, Outline } from "./Sidebar";
 import type { AttachmentRef } from "@/lib/editor/attachments";
+import { signedOutRedirect } from "@/lib/auth/client";
 
 const LS_BRAND = "aed.brand.v1";
 const LS_DOC = "aed.doc.v1";
@@ -33,6 +34,7 @@ const LS_NAME = "aed.name.v1";
 
 async function api<T>(url: string, body: unknown): Promise<T> {
   const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  if (signedOutRedirect(res)) throw new Error("Your session ended. Please sign in again.");
   const json = await res.json().catch(() => ({ error: "Unexpected response from the server." }));
   if (!res.ok) throw new Error(json.error ?? `Request failed (${res.status})`);
   return json as T;

@@ -20,9 +20,20 @@
 | D-016 | 2026-12-24 | Email sign-in goes through a server route (`POST /api/auth/email`, public) rather than a browser Supabase client, so `supabase/client.ts` isn't needed. `/api/auth/me` gains an additive `emailSignIn` flag so the form only shows when Supabase is configured | Claude (A5) | One server code path; the existing response shape is unchanged |
 | D-017 | 2026-12-24 | A 401 from a protected route sends the user to `/signup?error=expired`; localStorage (email, brand, profile) is kept. Not covered: uploads through `@vercel/blob`'s client (`upload/client`), which show the upload error instead | Claude (A5) | The Blob client hides the status code |
 | D-018 | 2026-12-24 | Supabase's built-in email only reaches members of the Supabase organisation (about 2/hour), so a custom SMTP sender is part of go-live (runbook step 4) | Claude (A6), from Supabase docs | Without it the magic link fails for real users |
+| D-019 | 2026-12-28 | FR-001 live: Supabase project `emolu` (East US, next to Vercel's `iad1`), ES256 signing keys, Google provider, `NEXT_PUBLIC_SUPABASE_*` set for all Vercel environments. Supabase's GitHub integration and OAuth Server are not used | Taha | Real accounts; preview sign-in now returns 403 in production |
+| D-020 | 2026-12-28 | FR-002: data already in the browser (profile, brand, current email, project name) is copied into the database automatically the first time a user signs in with an empty account | Taha | Nobody redoes onboarding or loses their brand; replaces D-008 for anyone who hasn't redone it yet |
+| D-021 | 2026-12-28 | (FR-002 O-1) Daily cap of **15 AI runs** per user (generate and edit each count), resetting at midnight UTC, enforced in Postgres | Taha (Claude proposed 30) | Tighter cost control while testing; easy to raise by migration |
+| D-022 | 2026-12-28 | (FR-002 O-3) One brand per user for now | Taha (accepted default) | Multi-brand UI comes later |
+| D-023 | 2026-12-28 | (FR-002 O-4) Two tabs editing the same project: last save wins | Taha (accepted default) | Real-time sync is out of scope |
+| D-024 | 2026-12-28 | (FR-002 O-5) Copy profiles left from the old preview sign-in, but as a nice-to-have: first on the cut line, not an acceptance criterion | Taha | Not a priority; must not hold up FR-002 |
+| D-025 | 2026-12-28 | FR-002 adds **projects**: every email is a project (many per user) with a bare-bones `/projects` page (list, open, new). Dashboard design is still in progress, so no UI effort beyond that; new fields come later by migration | Taha | Users need to get back to earlier emails |
+| D-026 | 2026-12-28 | (FR-002 O-2) Browser data is copied only into an empty account, once; a toast says so. A shared browser can hand its data to a new empty account; accepted for the MVP | Taha (accepted default) | `/reset` clears a browser; the toast makes the copy visible |
+| D-027 | 2026-12-28 | (FR-002 O-6) Projects page: list, open, new and delete (with a confirm); rename stays in the editor's name field; max 100 projects per user, enforced in Postgres | Taha (accepted default) | Test projects shouldn't pile up; the limit stops anyone filling the database |
+| D-028 | 2026-12-28 | (FR-002 O-7) Keep today's flow (sign-in → onboarding → editor; plain `/app` opens the latest project). The projects page is reached from a top-bar link, not forced on anyone | Taha (accepted default) | The coming dashboard design can change it freely |
 
 ## Open decisions
 None for FR-001 (O-1 … O-6 answered in D-005 … D-010). D-013 and D-014 are Claude's calls during A2–A4, waiting on Taha's OK.
+None for FR-002 (O-1 … O-7 answered in D-021 … D-028).
 
 ## Before launch (after MVP)
 - Remove the preview sign-in (`/api/auth/preview`, the preview provider, the Signup button) per D-006.

@@ -17,20 +17,20 @@ Emolu is an AI email designer. A person describes an email (or pastes their text
 
 ## Environment variables (on Vercel, encrypted)
 
-`ANTHROPIC_API_KEY`, `CLAUDE_MODEL` (currently `claude-haiku-5-5` while testing), `AUTH_SECRET` (signs the preview session cookie), `BLOB_READ_WRITE_TOKEN` (uploads). Not set yet: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (real accounts; setup in `docs/platform/runbooks/FR-001-GO-LIVE.md`). The old `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` custom flow is superseded by Supabase and not needed. All variables are listed in `.env.example`.
+`ANTHROPIC_API_KEY`, `CLAUDE_MODEL` (currently `claude-haiku-5-5` while testing), `AUTH_SECRET` (signs the preview session cookie), `BLOB_READ_WRITE_TOKEN` (uploads), `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (real accounts, Supabase project `emolu`, ref `izttewkhuznhpsffcgyq`, East US; set for all environments since 2026-12-28; setup in `docs/platform/runbooks/FR-001-GO-LIVE.md`). The old `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` custom flow is superseded by Supabase and not needed. All variables are listed in `.env.example`.
 
 - Never put keys in code, commits or chat. Changing an env var needs a production redeploy to take effect.
 - Do not trigger paid AI runs (generate/edit) on the user's behalf without their confirmation.
 
 ## Data and accounts
 
-- No database yet (FR-002). Auth has two modes, picked by env (`src/lib/auth/provider.ts`):
-  - **Supabase** (both `NEXT_PUBLIC_SUPABASE_*` set): Google or email magic link; session in `sb-…` cookies, verified with `getClaims()`; `src/proxy.ts` refreshes it on every request. A Bearer JWT also works for API clients.
-  - **Preview** (otherwise, today's production): the signed cookie `emolu_session` (HMAC-SHA256 with `AUTH_SECRET`). MVP only: to be removed once the MVP is done (D-006).
+- No database yet (FR-002, spec in `docs/platform/specs/FR-002-spec.md`). Auth has two modes, picked by env (`src/lib/auth/provider.ts`):
+  - **Supabase** (both `NEXT_PUBLIC_SUPABASE_*` set): production since 2026-12-28. Google or email magic link; session in `sb-…` cookies, verified with `getClaims()`; `src/proxy.ts` refreshes it on every request. A Bearer JWT also works for API clients.
+  - **Preview** (otherwise; local dev without `.env.local`, or a rollback): the signed cookie `emolu_session` (HMAC-SHA256 with `AUTH_SECRET`). MVP only: to be removed once the MVP is done (D-006).
 - Protected API routes (generate POST, upload, upload/client, brand/extract, company/lookup) start with `requireUser` and return 401 otherwise. Every API route must be listed in `src/lib/auth/routes.ts` as public or protected; a test enforces it. No rate limits yet (FR-002).
 - Profile, brand, current email and clipboard live in browser localStorage: `aed.profile.v1`, `aed.brand.v1`, `aed.doc.v1`, `aed.clip.v1`, `aed.name.v1`.
 - To redo onboarding, the user opens `/reset` (clears `aed.*` keys, signs out, goes to `/signup`). Account data can't be cleared from the server.
-- Until Supabase is configured, `/api/auth/preview` gives a preview sign-in (it returns 403 once Supabase or the old Google flow is configured).
+- Without Supabase env vars, `/api/auth/preview` gives a preview sign-in (it returns 403 once Supabase or the old Google flow is configured, as in production).
 
 ## Where things live
 
@@ -51,10 +51,11 @@ Emolu is an AI email designer. A person describes an email (or pastes their text
 
 ## Open items
 
-- FR-001 code is done; Taha sets up Supabase + Google + an SMTP sender from `docs/platform/runbooks/FR-001-GO-LIVE.md` (task B1).
-- Anyone can use the preview sign-in, so in production the protected routes are open to anyone who clicks it until Supabase is on; there are no rate limits until FR-002.
+- FR-001 is live (Supabase + Google, 2026-12-28). Left from B1: a custom SMTP sender, so email sign-in links reach people outside the Supabase organisation (runbook step 4).
+- Any Google account can run generate without limit until FR-002 adds the daily cap; an Anthropic Console spend limit is the stopgap.
+- FR-002 (database + projects page + 15/day AI cap): spec and tasks written (`docs/platform/specs/FR-002-tasks.md`), all questions answered; next task A1 (migrations, SQL shown for approval).
 - A real AI run with lock-text on has not been verified yet.
-- Ideas offered but not accepted: "Start over" button in the editor, dark-mode-only detection in extraction, AI screenshot-based brand extraction, a database for cross-device accounts.
+- Ideas offered but not accepted: "Start over" button in the editor, dark-mode-only detection in extraction, AI screenshot-based brand extraction.
 
 ## Working agreements (platform work, from FR-001)
 

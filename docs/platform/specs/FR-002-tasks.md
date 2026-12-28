@@ -2,7 +2,7 @@
 
 | Task | What | Plan (days) | My estimate | Implemented | Left | Status |
 |---|---|---|---|---|---|---|
-| A1 | Migrations `0001_account_tables.sql`, `0002_ai_usage.sql` (files only); SQL shown to Taha for approval | 0.5 | 0.5 | 0 | 0.5 | not started |
+| A1 | Migrations `0001_account_tables.sql`, `0002_ai_usage.sql` (files only); SQL shown to Taha for approval | 0.5 | 0.5 | 0.5 | 0 | done; SQL approved unchanged (D-029) |
 | A2 | Faked database in tests; `src/lib/db/{errors,account,usage}.ts` | 0.5 | 0.5 | 0 | 0.5 | not started |
 | A3 | Daily cap in `POST /api/generate` (429 before any Anthropic call) | 0.25 | 0.25 | 0 | 0.25 | not started |
 | A4 | Projects: `src/lib/db/projects.ts`, `/api/projects` and `/api/projects/[id]` | 0.5 | 0.5 | 0 | 0.5 | not started |
@@ -11,7 +11,7 @@
 | A7 | Bare-bones `/projects` page (list, open, new, delete) | 0.25 | 0.25 | 0 | 0.25 | not started |
 | A8 | Go-live runbook (apply migrations, advisor, two-account checks), CLAUDE.md | 0.25 | 0.25 | 0 | 0.25 | not started |
 | A9 | (Cut line, D-024) Copy a profile left from the old preview sign-in | 0.25 | 0.25 | 0 | 0.25 | not started |
-| B1 | (Taha) Apply the approved migrations to Supabase project `emolu` | — | — | — | — | waits on A1 approval |
+| B1 | (Taha) Apply the approved migrations to Supabase project `emolu` | — | — | — | — | ready (A1 approved) |
 | B2 | (Taha) Runbook checks: two accounts, RLS, cap, projects; preview then production | — | — | — | — | waits on A8 |
 | **Total** | | **4.0** | **4.0** | | | |
 

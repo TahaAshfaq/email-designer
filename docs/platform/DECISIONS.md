@@ -30,6 +30,7 @@
 | D-026 | 2026-12-28 | (FR-002 O-2) Browser data is copied only into an empty account, once; a toast says so. A shared browser can hand its data to a new empty account; accepted for the MVP | Taha (accepted default) | `/reset` clears a browser; the toast makes the copy visible |
 | D-027 | 2026-12-28 | (FR-002 O-6) Projects page: list, open, new and delete (with a confirm); rename stays in the editor's name field; max 100 projects per user, enforced in Postgres | Taha (accepted default) | Test projects shouldn't pile up; the limit stops anyone filling the database |
 | D-028 | 2026-12-28 | (FR-002 O-7) Keep today's flow (sign-in → onboarding → editor; plain `/app` opens the latest project). The projects page is reached from a top-bar link, not forced on anyone | Taha (accepted default) | The coming dashboard design can change it freely |
+| D-029 | 2026-12-28 | FR-002 A1 SQL approved unchanged. Tables stay in the `public` schema, protected by row-level security and grants (no private schema + `api` functions, no default-privilege lockdown). Database → Advisors and the two-account checks are required go-live steps (runbook, A8) | Taha (Claude proposed adding a default-privilege lockdown) | A schema's name doesn't change its exposure; RLS was checked on a local Postgres 16 |
 
 ## Open decisions
 None for FR-001 (O-1 … O-6 answered in D-005 … D-010). D-013 and D-014 are Claude's calls during A2–A4, waiting on Taha's OK.

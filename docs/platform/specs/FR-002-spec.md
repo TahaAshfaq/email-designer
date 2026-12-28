@@ -24,7 +24,7 @@ All tables: RLS on, `created_at` / `updated_at` (`timestamptz default now()`, `u
 **Guards against direct writes** (users can bypass our zod by calling the Data API)
 - Size checks: `pg_column_size(data) < 64 kB` on brands, `pg_column_size(doc) < 512 kB` and `length(name) <= 200` on projects.
 - `jsonb_typeof(...) = 'object'` checks.
-- Project limit: a `before insert` trigger refuses a 101st project for the same user (O-6).
+- Project limit: a `before insert` trigger refuses a 101st project for the same user (O-6), with error hint `project_limit` (the route maps it to 409). An advisory lock stops two inserts racing past the count.
 - Everything read back goes through `normalizeBrand` / `normalizeDoc` (existing) before use, so a malformed row can't crash the editor.
 
 **Daily cap function**
@@ -35,7 +35,7 @@ All tables: RLS on, `created_at` / `updated_at` (`timestamptz default now()`, `u
 - A run counts when it starts. A failed Anthropic call still uses one run; simpler and abuse-proof, and failures are rare.
 
 **Import function**
-`public.import_account(p_profile jsonb, p_brand jsonb, p_project jsonb) returns uuid`, `security invoker` (RLS still applies), `set search_path = ''`. In one transaction: if `auth.uid()` has no profile, brand or project row, insert the given ones (the project becomes their first), set `imported_at = now()` and return the new project id (or a marker when only profile/brand came); otherwise return null and change nothing. A Postgres function because the Data API can't run several writes as one transaction, and two tabs importing at once must not both succeed (the `profiles` primary key stops the second).
+`public.import_account(p_profile jsonb, p_brand jsonb, p_project jsonb) returns jsonb`, `security invoker` (RLS still applies), `set search_path = ''`. In one transaction: if `auth.uid()` has no profile, brand or project row, insert the profile row (always, with `imported_at = now()`, so it marks the import as done), the brand and the project (their first), and return `{"imported": true, "project_id": <uuid or null>}`; otherwise return `{"imported": false}` and change nothing. A Postgres function because the Data API can't run several writes as one transaction, and two tabs importing at once must not both succeed (the `profiles` primary key stops the second).
 
 **Migrations**
 - `0001_account_tables.sql`: profiles, brands, projects, `updated_at` trigger, project-limit trigger, RLS and policies, `import_account()`.

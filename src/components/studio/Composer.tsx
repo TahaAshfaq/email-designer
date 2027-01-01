@@ -87,7 +87,7 @@ export function TemplateGallery({ brand, onTemplate, onBack }: { brand: Brand; o
   );
 }
 
-export function Composer({ brand, busy, mode = "prompt", onGenerate, onBack }: { brand: Brand; busy: boolean; mode?: "prompt" | "paste"; onGenerate: (i: ComposerInput) => void; onBack: () => void }) {
+export function Composer({ brand, busy, mode = "prompt", notice, onGenerate, onBack }: { brand: Brand; busy: boolean; mode?: "prompt" | "paste"; notice?: string | null; onGenerate: (i: ComposerInput) => void; onBack: () => void }) {
   const paste = mode === "paste";
   const [locked, setLocked] = useState(true);
   const [prompt, setPrompt] = useState("");
@@ -193,6 +193,10 @@ export function Composer({ brand, busy, mode = "prompt", onGenerate, onBack }: {
             </button>
           </div>
         </div>
+
+        {notice && (
+          <p role="status" className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-center text-[14px] font-medium text-amber-800 ring-1 ring-amber-200">{notice}</p>
+        )}
 
         <div className={cx("rise mt-4 flex flex-wrap justify-center gap-2 [animation-delay:120ms]", paste && "hidden")}>
           {EXAMPLES.map((ex) => (

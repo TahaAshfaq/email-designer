@@ -39,7 +39,7 @@ function ProjectName({ value, onRename }: { value: string; onRename: (v: string)
 }
 
 export function TopBar({
-  className, hasDoc, device, onDevice, darkAvailable, dark, onDark, projectName, onRename, onNew, onBranding, onCopyGmail, onCopyHtml, onDownload,
+  className, hasDoc, device, onDevice, darkAvailable, dark, onDark, projectName, onRename, onNew, onBranding, onCopyGmail, onCopyHtml, onDownload, saveHint,
 }: {
   className?: string;
   hasDoc: boolean;
@@ -57,6 +57,8 @@ export function TopBar({
   onCopyGmail: () => Promise<boolean>;
   onCopyHtml: () => void;
   onDownload: () => void;
+  /** Shown next to the name when the email couldn't be saved to the account ("Not saved yet"). */
+  saveHint?: string | null;
 }) {
   const [copied, setCopied] = useState(false);
   const [copiedKey, setCopiedKey] = useState(0);
@@ -136,6 +138,10 @@ export function TopBar({
           </div>
         </div>
       )}
+
+      {/* Floats just under the bar, so it never crowds the controls. */}
+      {hasDoc && saveHint && <span role="status" className="absolute right-3 top-full mt-2 rounded-lg bg-amber-50 px-2.5 py-1 text-[12px] font-medium text-amber-700 shadow-sm ring-1 ring-amber-200">{saveHint}</span>}
+      <a href="/projects" className="flex h-8 shrink-0 items-center rounded-lg px-2.5 text-[13px] text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900">Projects</a>
 
       {/* right: Copy for Gmail | Export — one pill split in two, each half with its own gradient edge */}
       {hasDoc && (

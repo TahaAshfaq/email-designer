@@ -19,24 +19,22 @@ import { ConfirmRunDialog, PendingRun } from "./ConfirmRunDialog";
 import { Canvas, Device } from "./Canvas";
 import { Composer, ComposerInput, TemplateGallery } from "./Composer";
 import { StartChooser, StartKind } from "@/components/onboarding/StartChooser";
-import { fetchMe, loadProfile } from "@/lib/onboarding/profile";
+import { fetchMe } from "@/lib/onboarding/profile";
 import { useRouter } from "next/navigation";
 import { SectionInspector, ThemeInspector } from "./Inspector";
 import { AiPanel, ChatTurn, Outline } from "./Sidebar";
 import type { AttachmentRef } from "@/lib/editor/attachments";
 import { signedOutRedirect } from "@/lib/auth/client";
-
-const LS_BRAND = "aed.brand.v1";
-const LS_DOC = "aed.doc.v1";
-/** Copied section (Ctrl/⌘+C), kept in storage so it can be pasted into another email or tab. */
-const LS_CLIP = "aed.clip.v1";
-const LS_NAME = "aed.name.v1";
+import { LS_BRAND, LS_CLIP, LS_DOC, LS_NAME, LS_PROJECT, LS_UNSAVED, readLocal, readText, write } from "@/lib/account/local";
+import {
+  MAX_DOC_BYTES, type SaveStatus, type Synced, createProject, createSaver, getProject, putBrand, saveProject, syncAccount,
+} from "@/lib/account/client";
 
 async function api<T>(url: string, body: unknown): Promise<T> {
   const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   if (signedOutRedirect(res)) throw new Error("Your session ended. Please sign in again.");
   const json = await res.json().catch(() => ({ error: "Unexpected response from the server." }));
-  if (!res.ok) throw new Error(json.error ?? `Request failed (${res.status})`);
+  if (!res.ok) throw Object.assign(new Error(json.error ?? `Request failed (${res.status})`), { status: res.status });
   return json as T;
 }
 
@@ -160,32 +158,126 @@ export function Studio() {
     toastTimer.current = setTimeout(() => setToast(null), 2400);
   };
 
+  // ---------- account (FR-002) ----------
+  /** True once the account is loaded from the database; false in preview mode or when it's unavailable. */
+  const [remote, setRemote] = useState(false);
+  /** The open email's project id; null until a new email is first saved to the account. */
+  const [projectId, setProjectId] = useState<string | null>(null);
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
+  const [tooBig, setTooBig] = useState(false);
+  /** The daily AI cap message, shown in the composer (429 from generate). */
+  const [capNotice, setCapNotice] = useState<string | null>(null);
+  /** What the database last confirmed, to skip saves that change nothing. */
+  const lastSaved = useRef("");
+  const lastBrand = useRef("");
+  const creating = useRef(false);
+  const atLimit = useRef(false);
+  const latest = useRef({ doc, projectName });
+  useEffect(() => { latest.current = { doc, projectName }; }, [doc, projectName]);
+
+  const [projectSaver] = useState(() => {
+    const s = createSaver<{ id: string; name: string; doc: EmailDoc; key: string }>({
+      save: async (v, { keepalive }) => {
+        const ok = await saveProject(v.id, v.name, v.doc, keepalive);
+        if (ok) {
+          lastSaved.current = v.key;
+          if (!s.hasPending && readText(LS_UNSAVED) === v.id) write(LS_UNSAVED, null);
+        }
+        return ok;
+      },
+      onStatus: setSaveStatus,
+    });
+    return s;
+  });
+  const [brandSaver] = useState(() => createSaver<{ brand: Brand; key: string }>({
+    save: async (v, { keepalive }) => {
+      const ok = await putBrand(v.brand, keepalive);
+      if (ok) lastBrand.current = v.key;
+      return ok;
+    },
+  }));
+
   // ---------- persistence ----------
+  /** Load once: React runs mount effects twice in development, and the account sync must not race itself. */
+  const booted = useRef(false);
   useEffect(() => {
+    if (booted.current) return;
+    booted.current = true;
+    const params = new URLSearchParams(location.search);
+    const q = params.get("start");
+    const wanted = params.get("project");
+    const startNew = q === "paste" || q === "prompt" || q === "templates";
+    // Before this page touches the cache: what could be copied into an empty account.
+    const localSnapshot = readLocal();
+    let parsedBrand = DEFAULT_BRAND;
     try {
       const b = localStorage.getItem(LS_BRAND);
-      const parsedBrand = b ? normalizeBrand(JSON.parse(b)) : DEFAULT_BRAND;
+      parsedBrand = b ? normalizeBrand(JSON.parse(b)) : DEFAULT_BRAND;
       setBrand(parsedBrand);
       setProjectName(localStorage.getItem(LS_NAME) ?? "");
       // ?start=paste|prompt|templates (from onboarding) begins a new email that way.
-      const q = new URLSearchParams(location.search).get("start");
-      if (q === "paste" || q === "prompt" || q === "templates") {
+      if (startNew) {
         setStart(q);
         history.replaceState(null, "", "/app");
-      } else {
+      } else if (!wanted || readText(LS_PROJECT) === wanted) {
+        // The cached email shows at once; the account's copy replaces it below if they differ.
         const d = localStorage.getItem(LS_DOC);
         if (d) setHist({ past: [], present: normalizeDoc(JSON.parse(d), parsedBrand), future: [] });
       }
     } catch {}
     setHydrated(true);
     // Signed in and onboarded? Otherwise send them through sign-up / onboarding first.
-    fetchMe().then((me) => {
+    fetchMe().then(async (me) => {
       if (!me.user) { router.replace("/signup"); return; }
-      const p = loadProfile();
-      if (!p?.onboarded || p.user !== me.user.sub) router.replace("/onboarding");
+      const synced = await syncAccount(me.user.sub, { preview: me.user.preview, local: localSnapshot });
+      if (!synced.onboarded) { router.replace("/onboarding"); return; }
+      if (!synced.account.available) return; // preview mode or no database: this browser only, as before
+      const accountBrand = synced.account.brand ?? parsedBrand;
+      if (synced.account.brand) setBrand(synced.account.brand);
+      lastBrand.current = synced.account.brand ? JSON.stringify(synced.account.brand) : "";
+      if (synced.imported) flash("We brought over your brand and email from this browser");
+      await openInitial(synced, accountBrand, startNew ? "new" : wanted);
+      setRemote(true);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  /** Plain /app opens the latest project (O-7); ?project=<id> that one; ?start=… a new email. */
+  const openInitial = async (synced: Synced, b: Brand, wanted: string | "new" | null) => {
+    if (!synced.account.available) return;
+    if (wanted === "new") { setProjectId(null); return; }
+    const localId = readText(LS_PROJECT);
+    const hasLocalDoc = !!readText(LS_DOC);
+    const id = wanted
+      ?? (synced.imported ? synced.importedProjectId : null)
+      // An email in this browser that was never saved to the account: keep it; it becomes a project.
+      ?? (hasLocalDoc && !localId ? null : synced.account.latestProjectId);
+    if (!id) {
+      if (!(hasLocalDoc && !localId)) replaceDoc(null);
+      setProjectId(null);
+      return;
+    }
+    // This browser has changes for that project the database never confirmed: they're newer.
+    if (hasLocalDoc && localId === id && readText(LS_UNSAVED) === id) { setProjectId(id); return; }
+    const p = await getProject(id);
+    if (p === "error") {
+      if (localId === id && hasLocalDoc) setProjectId(id);
+      else { setError("Couldn't open that email. Please try again."); replaceDoc(null); setProjectId(null); }
+      return;
+    }
+    if (!p) {
+      if (wanted) setError("That email wasn't found. It may have been deleted.");
+      replaceDoc(null);
+      setProjectId(null);
+      return;
+    }
+    const d = normalizeDoc(p.doc, b);
+    lastSaved.current = JSON.stringify([p.id, p.name, d]);
+    setHist({ past: [], present: d, future: [] });
+    setProjectName(p.name);
+    setProjectId(p.id);
+  };
+
   useEffect(() => { if (hydrated) localStorage.setItem(LS_BRAND, JSON.stringify(brand)); }, [brand, hydrated]);
   useEffect(() => { if (hydrated) localStorage.setItem(LS_NAME, projectName); }, [projectName, hydrated]);
   useEffect(() => {
@@ -193,6 +285,56 @@ export function Studio() {
     if (doc) localStorage.setItem(LS_DOC, JSON.stringify(doc));
     else localStorage.removeItem(LS_DOC);
   }, [doc, hydrated]);
+
+  // The open project's id lives in the URL and the local cache.
+  useEffect(() => {
+    if (!remote) return;
+    write(LS_PROJECT, projectId);
+    const url = projectId ? `/app?project=${projectId}` : "/app";
+    if (location.pathname + location.search !== url) history.replaceState(null, "", url);
+  }, [projectId, remote]);
+
+  // A new email becomes a project the first time it has a doc; after that, changes autosave.
+  useEffect(() => {
+    if (!remote || !doc) return;
+    const body = JSON.stringify([projectId, projectName, doc]);
+    const big = new Blob([body]).size > MAX_DOC_BYTES;
+    setTooBig(big);
+    if (big) return;
+    if (!projectId) {
+      if (creating.current || atLimit.current) return;
+      creating.current = true;
+      createProject(projectName, doc).then((r) => {
+        creating.current = false;
+        if (r.ok) {
+          lastSaved.current = JSON.stringify([r.project.id, projectName, doc]);
+          setProjectId(r.project.id);
+        } else if (r.limit) {
+          atLimit.current = true;
+          setError(r.error ?? "You've reached 100 projects. Delete one to make room.");
+        }
+      });
+      return;
+    }
+    if (body === lastSaved.current) return;
+    write(LS_UNSAVED, projectId);
+    projectSaver.schedule({ id: projectId, name: projectName, doc, key: body });
+  }, [doc, projectName, projectId, remote, projectSaver]);
+
+  useEffect(() => {
+    if (!remote) return;
+    const key = JSON.stringify(brand);
+    if (key !== lastBrand.current) brandSaver.schedule({ brand, key });
+  }, [brand, remote, brandSaver]);
+
+  // Leaving the page: send what's left, with keepalive so the request outlives the page.
+  useEffect(() => {
+    const flush = () => { void projectSaver.flush(true); void brandSaver.flush(true); };
+    window.addEventListener("pagehide", flush);
+    return () => { window.removeEventListener("pagehide", flush); flush(); };
+  }, [projectSaver, brandSaver]);
+
+  const saveHint = tooBig ? "Too large to save to your account" : saveStatus === "failing" ? "Not saved yet" : null;
 
   // ---------- history ----------
   const commit = useCallback((next: EmailDoc | ((d: EmailDoc) => EmailDoc)) => {
@@ -286,6 +428,7 @@ export function Studio() {
   const runGenerate = async (input: ComposerInput) => {
     setBusy("generate");
     setError(null);
+    setCapNotice(null);
     try {
       const r = await api<{ doc: EmailDoc }>("/api/generate", { mode: "generate", brand, input });
       replaceDoc(r.doc);
@@ -293,7 +436,9 @@ export function Studio() {
       setSelectedId(null);
       setTurns([{ role: "user", text: input.prompt }, { role: "ai", text: `Designed your email with ${r.doc.sections.length} sections. Click anything to edit it, or tell me what to change.` }]);
     } catch (e) {
-      setError((e as Error).message);
+      // Daily AI cap reached: say so in the composer rather than as an error.
+      if ((e as { status?: number }).status === 429) setCapNotice((e as Error).message);
+      else setError((e as Error).message);
     } finally {
       setBusy(null);
     }
@@ -404,7 +549,13 @@ export function Studio() {
         }}
         projectName={projectName}
         onRename={setProjectName}
-        onNew={() => { if (!doc || confirm("Start a new email? The current one will be cleared.")) { replaceDoc(null); setTurns([]); setSelectedId(null); setError(null); setProjectName(""); setStart("choose"); } }}
+        onNew={() => {
+          if (doc && !confirm(remote ? "Start a new email? This one stays in your projects." : "Start a new email? The current one will be cleared.")) return;
+          void projectSaver.flush();
+          replaceDoc(null); setTurns([]); setSelectedId(null); setError(null); setProjectName(""); setStart("choose");
+          setProjectId(null); lastSaved.current = ""; atLimit.current = false;
+        }}
+        saveHint={saveHint}
         onBranding={() => setBrandOpen(true)}
         onCopyGmail={async () => { try { await copyForGmail(); return true; } catch { flash("Couldn’t access the clipboard"); return false; } }}
         onCopyHtml={() => { copyHtml().catch(() => flash("Couldn’t access the clipboard")); }}
@@ -423,13 +574,14 @@ export function Studio() {
           {start === "templates" ? (
             <TemplateGallery brand={brand} onTemplate={onTemplate} onBack={() => setStart("choose")} />
           ) : start === "paste" || start === "prompt" ? (
-            <Composer key={start} brand={brand} busy={!!busy} mode={start} onGenerate={generate} onBack={() => setStart("choose")} />
+            <Composer key={start} brand={brand} busy={!!busy} mode={start} notice={capNotice} onGenerate={generate} onBack={() => { setCapNotice(null); setStart("choose"); }} />
           ) : (
             <div className="scrollbar-thin h-full overflow-y-auto bg-[linear-gradient(180deg,#FFF4FE_0%,#FFFFFF_60%,#F1FDFF_100%)]">
               <div className="mx-auto max-w-[1040px] px-6 pb-20 pt-16">
                 <div className="ob-step text-center">
                   <h1 className="font-fun text-[40px] font-semibold leading-tight text-ink">How do you want to start?</h1>
                   <p className="mt-2 text-[16px] text-ink/60">Every email comes out in your brand, ready to edit.</p>
+                  <a href="/projects" className="mt-3 inline-block font-fun text-[15px] font-semibold text-candy-700 hover:underline">Your emails →</a>
                 </div>
                 <div className="mt-10"><StartChooser onPick={setStart} /></div>
               </div>

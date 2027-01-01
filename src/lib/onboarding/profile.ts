@@ -1,22 +1,16 @@
 "use client";
 
-/** What onboarding learned about the user, kept in this browser (there's no database yet). */
-export interface Profile {
-  user: string; // session sub
-  kind: "company" | "individual" | null;
-  companyName: string | null;
-  website: string | null;
-  onboarded: boolean;
-}
+import { LS_BRAND, LS_PROFILE, type LocalProfile, readLocalProfile, writeJson } from "@/lib/account/local";
 
-const KEY = "aed.profile.v1";
-export const LS_BRAND = "aed.brand.v1";
+/** What onboarding learned about the user, cached in this browser (the account copy is in the database, FR-002). */
+export type Profile = LocalProfile;
+export { LS_BRAND };
 
 export function loadProfile(): Profile | null {
-  try { return JSON.parse(localStorage.getItem(KEY) ?? "null"); } catch { return null; }
+  return readLocalProfile();
 }
 export function saveProfile(p: Profile) {
-  localStorage.setItem(KEY, JSON.stringify(p));
+  writeJson(LS_PROFILE, p);
 }
 
 export interface Me { user: { sub: string; name: string | null; email: string | null; picture: string | null; preview?: boolean } | null; googleConfigured: boolean; emailSignIn?: boolean }

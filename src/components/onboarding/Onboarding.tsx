@@ -6,7 +6,8 @@ import { ArrowLeft, ArrowRight, Building2, Globe, Loader2, User } from "lucide-r
 import { DEFAULT_BRAND, normalizeBrand } from "@/lib/email/defaults";
 import { Brand } from "@/lib/email/schema";
 import { getFont } from "@/lib/email/fonts";
-import { LS_BRAND, Profile, fetchMe, loadProfile, saveProfile } from "@/lib/onboarding/profile";
+import { LS_BRAND, Profile, fetchMe, saveProfile } from "@/lib/onboarding/profile";
+import { putBrand, putProfile, syncAccount } from "@/lib/account/client";
 import { BrandDialog } from "@/components/studio/BrandDialog";
 import { Plane } from "@/components/landing/Plane";
 import { BLUE_CLOUDS } from "@/components/landing/skyArt";
@@ -134,14 +135,17 @@ export function Onboarding() {
   const [extract, setExtract] = useState<{ status: "idle" | "loading" | "done" | "error"; data?: Extracted; error?: string }>({ status: "idle" });
   const [brandOpen, setBrandOpen] = useState(false);
   const [address, setAddress] = useState("");
+  /** The account is in the database (FR-002): each step is saved there too. */
+  const [remote, setRemote] = useState(false);
   const lookupId = useRef(0);
 
-  // Signed in? Already onboarded? Otherwise start.
+  // Signed in? Already onboarded (in the account, or in this browser without one)? Otherwise start.
   useEffect(() => {
-    fetchMe().then((me) => {
+    fetchMe().then(async (me) => {
       if (!me.user) { location.replace("/signup"); return; }
-      const p = loadProfile();
-      if (p?.onboarded && p.user === me.user.sub) { location.replace("/app"); return; }
+      const synced = await syncAccount(me.user.sub, { preview: me.user.preview });
+      if (synced.onboarded) { location.replace("/app"); return; }
+      setRemote(synced.account.available);
       setSub(me.user.sub);
       try { const b = localStorage.getItem(LS_BRAND); if (b) setBrand(normalizeBrand(JSON.parse(b))); } catch {}
       setReady(true);
@@ -200,20 +204,34 @@ export function Onboarding() {
     return () => clearTimeout(t);
   }, [step, website, extract.status, kind, company, logoUrl]);
 
-  const persistBrand = (b: Brand) => { setBrand(b); localStorage.setItem(LS_BRAND, JSON.stringify(b)); };
+  const persistBrand = (b: Brand): Promise<unknown> => {
+    setBrand(b);
+    localStorage.setItem(LS_BRAND, JSON.stringify(b));
+    return remote ? putBrand(b) : Promise.resolve();
+  };
   const profile = (onboarded: boolean): Profile => ({ user: sub, kind, companyName: kind === "company" ? company.trim() || null : null, website: normalizeSite(website), onboarded });
+  /** This browser first, then the account. If the account save fails, the editor sends it again (syncAccount). */
+  const persistProfile = (p: Profile): Promise<unknown> => {
+    saveProfile(p);
+    const { user: _user, ...rest } = p;
+    void _user;
+    return remote ? putProfile(rest) : Promise.resolve();
+  };
 
   const goBrand = () => {
     const site = normalizeSite(website);
     // Even before brand setup, keep the basics: name, website, logo.
-    persistBrand(normalizeBrand({ ...brand, name: kind === "company" && company.trim() ? company.trim() : brand.name, website: site, logoUrl: logoUrl ?? brand.logoUrl }));
-    saveProfile(profile(false));
+    void persistBrand(normalizeBrand({ ...brand, name: kind === "company" && company.trim() ? company.trim() : brand.name, website: site, logoUrl: logoUrl ?? brand.logoUrl }));
+    void persistProfile(profile(false));
     setExtract({ status: "idle" });
     setStep("brand");
   };
-  const finish = () => {
-    persistBrand(normalizeBrand({ ...brand, address: address.trim() || null }));
-    saveProfile(profile(true));
+  const [finishing, setFinishing] = useState(false);
+  const finish = async () => {
+    setFinishing(true);
+    // Wait for the account to have both, so the editor finds them on the next page.
+    await Promise.all([persistBrand(normalizeBrand({ ...brand, address: address.trim() || null })), persistProfile(profile(true))]);
+    setFinishing(false);
     setStep("start");
   };
 
@@ -308,7 +326,7 @@ export function Onboarding() {
                   <p className="mx-auto mt-6 max-w-md rounded-2xl bg-amber-50 px-4 py-3 text-center text-[15px] text-amber-800">{extract.error} You can set it up yourself instead.</p>
                 )}
                 <Actions onBack={() => setStep(kind === "company" ? "company" : "website")}
-                  onNext={() => { if (extract.status === "error") setBrandOpen(true); else { persistBrand(brand); setStep("address"); } }}
+                  onNext={() => { if (extract.status === "error") setBrandOpen(true); else { void persistBrand(brand); setStep("address"); } }}
                   nextLabel={extract.status === "error" ? "Set up my brand" : "Confirm brand"} nextDisabled={extract.status === "loading" || extract.status === "idle"}
                   skip={{ label: "Do it later", onClick: () => setStep("address") }} />
               </>
@@ -340,7 +358,7 @@ export function Onboarding() {
             <div className="mt-10">
               <textarea autoFocus rows={3} className={`${inputCls} h-auto py-4`} placeholder={"Northwind Inc.\n100 Market St, San Francisco, CA 94105"} value={address} onChange={(e) => setAddress(e.target.value)} aria-label="Mailing address" />
             </div>
-            <Actions onBack={() => setStep("brand")} onNext={finish} nextLabel="Save and continue" nextDisabled={!address.trim()} skip={{ label: "Skip", onClick: finish }} />
+            <Actions onBack={() => setStep("brand")} onNext={finish} nextLabel={finishing ? "Saving…" : "Save and continue"} nextDisabled={!address.trim() || finishing} skip={{ label: "Skip", onClick: finish }} />
           </section>
         )}
 
@@ -355,7 +373,7 @@ export function Onboarding() {
 
       {brandOpen && (
         <BrandDialog brand={brand} onClose={() => setBrandOpen(false)}
-          onSave={(b) => { persistBrand(b); setBrandOpen(false); setStep("address"); }} />
+          onSave={(b) => { void persistBrand(b); setBrandOpen(false); setStep("address"); }} />
       )}
     </div>
   );

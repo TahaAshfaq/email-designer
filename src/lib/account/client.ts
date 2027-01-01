@@ -55,13 +55,21 @@ export interface ImportBody {
 }
 
 /**
+ * A user id from a sign-in that existed before Supabase: the preview sign-in ("preview") or the old
+ * custom Google flow ("google:<sub>"). Supabase ids are UUIDs, so these can't be a current account.
+ */
+export const isLegacyUserId = (id: unknown): boolean => id === "preview" || (typeof id === "string" && id.startsWith("google:"));
+
+/**
  * What to copy into the account, or null for nothing (D-020, D-026). Only an empty account gets
- * anything (the database checks that again). The profile goes only when it belongs to the signed-in
- * user; a profile from the old preview sign-in is left behind (D-024). Brand and email go as they are.
+ * anything (the database checks that again). The profile goes when it belongs to the signed-in user,
+ * or when it's a finished onboarding left by an old sign-in (D-024, D-038): its answers are copied,
+ * the old id is not. A profile of another Supabase account is left behind. Brand and email go as they are.
  */
 export function importPlan(account: Account, local: LocalData, sub: string): ImportBody | null {
   if (!isEmptyAccount(account)) return null;
-  const mine = local.profile && local.profile.user === sub ? local.profile : null;
+  const p = local.profile;
+  const mine = p && (p.user === sub || (isLegacyUserId(p.user) && p.onboarded === true)) ? p : null;
   const body: ImportBody = {
     profile: mine ? { kind: mine.kind, companyName: mine.companyName, website: mine.website, onboarded: mine.onboarded === true } : null,
     brand: local.brand,

@@ -30,7 +30,7 @@ Emolu is an AI email designer. A person describes an email (or pastes their text
 - Protected API routes (generate POST, upload, upload/client, brand/extract, company/lookup, account*, projects*) start with `requireUser` and return 401 otherwise. Every API route must be listed in `src/lib/auth/routes.ts` as public or protected; a test enforces it.
 - Daily AI cap: 15 generate runs per user per UTC day (`consume_ai_run()`), 429 before any Claude call; no cap in preview mode; if the `ai_usage` table is missing, runs are allowed with a warning. Max 100 projects per user (409). No other rate limits.
 - With an account, the database is the source of truth; browser localStorage is a cache written first: `aed.profile.v1`, `aed.brand.v1`, `aed.doc.v1`, `aed.name.v1`, `aed.clip.v1`, plus `aed.project.v1` (open project id) and `aed.unsaved.v1` (project with unconfirmed changes). In preview mode, or while the database is unavailable, localStorage is the only store, as before.
-- On first load an empty account gets this browser's profile, brand and email copied in once (`/api/account/import`). The editor opens `?project=<id>` or the latest project, autosaves about 2 s after a change, and has a bare-bones `/projects` page (list, open, new, delete).
+- On first load an empty account gets this browser's profile, brand and email copied in once (`/api/account/import`); a finished onboarding left by an old sign-in (`preview` or `google:…` id) counts too (D-038). The editor opens `?project=<id>` or the latest project, autosaves about 2 s after a change, and has a bare-bones `/projects` page (list, open, new, delete).
 - `/reset` clears `aed.*` keys, signs out and goes to `/signup`; it doesn't touch the account. With an account, redoing onboarding also needs the user's rows deleted in Supabase (runbook, Troubleshooting).
 - Without Supabase env vars, `/api/auth/preview` gives a preview sign-in (it returns 403 once Supabase or the old Google flow is configured, as in production).
 
@@ -55,7 +55,7 @@ Emolu is an AI email designer. A person describes an email (or pastes their text
 ## Open items
 
 - FR-001 is live (Supabase + Google, 2026-12-28). Left from B1: a custom SMTP sender, so email sign-in links reach people outside the Supabase organisation (runbook step 4).
-- FR-002 (database + projects page + 15/day AI cap): code done on `feat/fr-002-database` (A1–A8, tracker in `docs/platform/specs/FR-002-tasks.md`). Left: B1 (Taha applies the migrations), B2 (runbook checks, including the first real-Supabase browser check of the editor and `/projects`), then merge to `main`. A9 (copy an old preview-sign-in profile) is optional.
+- FR-002 (database + projects page + 15/day AI cap): code done on `feat/fr-002-database` (A1–A9, tracker in `docs/platform/specs/FR-002-tasks.md`). Left: B1 (Taha applies the migrations), B2 (runbook checks, including the first real-Supabase browser check of the editor and `/projects`), then merge to `main`.
 - Until FR-002 is merged and its tables exist, any Google account can run generate without limit; keep the Anthropic Console spend limit either way.
 - A real AI run with lock-text on has not been verified yet.
 - Ideas offered but not accepted: "Start over" button in the editor, dark-mode-only detection in extraction, AI screenshot-based brand extraction.

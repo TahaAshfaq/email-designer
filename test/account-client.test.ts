@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  type Account, createProject, createSaver, deleteProject, editedAgo, getProject, importPlan, isEmptyAccount, listProjects, loadAccount, syncAccount,
+  type Account, createProject, createSaver, deleteProject, editedAgo, getProject, importPlan, isEmptyAccount, isLegacyUserId, listProjects, loadAccount, syncAccount,
 } from "@/lib/account/client";
 import { LS_BRAND, LS_DOC, LS_NAME, LS_PROFILE, LS_PROJECT, LS_UNSAVED, type LocalData, readLocal } from "@/lib/account/local";
 import { DEFAULT_BRAND } from "@/lib/email/defaults";
@@ -69,10 +69,32 @@ describe("importPlan", () => {
     expect(importPlan(emptyAccount, local(), SUB)).toBeNull();
   });
 
-  it("leaves behind a profile that belongs to someone else (old preview sign-in, D-024)", () => {
-    const plan = importPlan(emptyAccount, local({ profile: { ...localProfile, user: "preview-abc" }, brand: { name: "N" } }), SUB);
+  it("leaves behind a profile of another account", () => {
+    const other = "22222222-2222-4222-8222-222222222222";
+    const plan = importPlan(emptyAccount, local({ profile: { ...localProfile, user: other }, brand: { name: "N" } }), SUB);
     expect(plan).toEqual({ profile: null, brand: { name: "N" }, project: null });
+    expect(importPlan(emptyAccount, local({ profile: { ...localProfile, user: other } }), SUB)).toBeNull();
     expect(importPlan(emptyAccount, local({ profile: { ...localProfile, user: "preview-abc" } }), SUB)).toBeNull();
+  });
+
+  it("copies a finished onboarding left by the old preview or Google sign-in, without its id (A9, D-024)", () => {
+    const fields = { kind: "company", companyName: "Northwind", website: "https://northwind.test", onboarded: true };
+    for (const user of ["preview", "google:1234567890"]) {
+      expect(importPlan(emptyAccount, local({ profile: { ...localProfile, user } }), SUB)).toEqual({ profile: fields, brand: null, project: null });
+    }
+  });
+
+  it("leaves behind an unfinished onboarding from an old sign-in", () => {
+    const plan = importPlan(emptyAccount, local({ profile: { ...localProfile, user: "preview", onboarded: false }, brand: { name: "N" } }), SUB);
+    expect(plan?.profile).toBeNull();
+  });
+
+  it("isLegacyUserId", () => {
+    expect(isLegacyUserId("preview")).toBe(true);
+    expect(isLegacyUserId("google:42")).toBe(true);
+    expect(isLegacyUserId(SUB)).toBe(false);
+    expect(isLegacyUserId("preview-abc")).toBe(false);
+    expect(isLegacyUserId(null)).toBe(false);
   });
 
   it("isEmptyAccount", () => {
@@ -146,6 +168,20 @@ describe("syncAccount", () => {
     const s = await syncAccount(SUB, { local: snapshot });
     expect(s.importedProjectId).toBe("p1");
     expect(calls[1]!.body).toMatchObject({ project: { name: "Kept", doc: aDoc } });
+  });
+
+  it("old preview profile: imported, onboarded, cached under the new id (A9)", async () => {
+    storage.setItem(LS_PROFILE, JSON.stringify({ ...localProfile, user: "preview" }));
+    let imported = false;
+    routes["GET /api/account"] = () => json(imported
+      ? { available: true, profile: { kind: "company", companyName: "Northwind", website: "https://northwind.test", onboarded: true, importedAt: "2027-01-01T00:00:00Z" }, brand: null, latestProjectId: null, usage: { runs: 0, cap: 15 } }
+      : emptyAccount);
+    routes["POST /api/account/import"] = () => { imported = true; return json({ imported: true, projectId: null }); };
+    const s = await syncAccount(SUB);
+    expect(s).toMatchObject({ imported: true, onboarded: true });
+    expect(calls[1]!.body).toMatchObject({ profile: { kind: "company", companyName: "Northwind", onboarded: true } });
+    expect(JSON.stringify(calls[1]!.body)).not.toContain("preview");
+    expect(JSON.parse(storage.getItem(LS_PROFILE)!).user).toBe(SUB);
   });
 
   it("import refused (another tab got there first) → no toast", async () => {

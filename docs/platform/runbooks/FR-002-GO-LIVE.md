@@ -45,6 +45,16 @@ Supabase → **Advisors → Security Advisor**, then **Performance Advisor**. Pr
 - Anything else marked **Error**, or any warning naming `profiles`, `brands`, `projects`, `ai_usage` or `import_account`
   (RLS disabled, policy missing, mutable search path, "multiple permissive policies"…): stop and send Claude the lint name.
 
+**Result on 2027-01-01 (project `emolu`, after B1): 2 warnings, 1 info, all accepted, nothing changed (D-039).**
+
+| Advisor | Lint | Level | Why it's accepted |
+|---|---|---|---|
+| Security | `0029_authenticated_security_definer_function_executable` on `public.consume_ai_run()` | WARN | Deliberate. It's the only way to count an AI run (users can only read `ai_usage`). The cap (15) is fixed inside the function and it only changes the caller's own row, so calling it directly can at worst use up your own runs. Revoking `EXECUTE` or switching to `SECURITY INVOKER`, as the lint suggests, would break the cap. |
+| Security | `auth_leaked_password_protection` (Leaked Password Protection Disabled) | WARN | Not relevant: sign-in is Google or email link, there are no passwords. Leave it off unless passwords are added. |
+| Performance | `0005_unused_index` on `projects_user_updated_idx` | INFO | Unused only because the app doesn't use the tables until FR-002 is merged. The projects list and "open the latest email" (`user_id`, newest `updated_at` first) need it. Keep it; look again only if it's still unused weeks after launch. |
+
+If these come back later, they need no action. A new lint, or one of these on a different object, does.
+
 ## 3. Row-level security checks (two accounts)
 These prove one user can't read or change another's rows, even by calling the database directly.
 

@@ -10,9 +10,9 @@
 | A6 | Editor and onboarding: load from the database, one-time import, project ids, autosave, 429 message, "Projects" link | 1.0 | 1.0 | 1.0 | 0 | done; real-Supabase browser check waits on B1 |
 | A7 | Bare-bones `/projects` page (list, open, new, delete) | 0.25 | 0.25 | 0 | 0.25 | done; real-Supabase browser check waits on B1 |
 | A8 | Go-live runbook (apply migrations, advisor, two-account checks), CLAUDE.md | 0.25 | 0.25 | 0 | 0.25 | done |
-| A9 | (Cut line, D-024) Copy a profile left from the old preview sign-in | 0.25 | 0.25 | 0 | 0.25 | done (awaiting commit); D-038 |
-| B1 | (Taha) Apply the approved migrations to Supabase project `emolu` | — | — | — | — | ready (A1 approved) |
-| B2 | (Taha) Runbook checks: two accounts, RLS, cap, projects; preview then production | — | — | — | — | ready (runbook: `runbooks/FR-002-GO-LIVE.md`) |
+| A9 | (Cut line, D-024) Copy a profile left from the old preview sign-in | 0.25 | 0.25 | 0 | 0.25 | done; D-038 |
+| B1 | (Taha) Apply the approved migrations to Supabase project `emolu` | — | — | — | — | done (checked 2027-01-01 through the Data API: all four tables and both functions exist, closed to anonymous callers) |
+| B2 | (Taha) Runbook checks: two accounts, RLS, cap, projects; preview then production | — | — | — | — | in progress: step 1 checks and step 2 advisors done (D-039); next step 3 (runbook: `runbooks/FR-002-GO-LIVE.md`) |
 | **Total** | | **4.0** | **4.0** | | | |
 
 **Order:** A1 → A2 → A3 → A4 → A5 (backend), then A6 → A7 (frontend), A8; A9 only if time allows. B1 can happen any time after A1 is approved: the tables are unused until the code ships, and the code falls back to localStorage while they're missing. One task at a time; stop after each and wait for "committed".

@@ -1,6 +1,7 @@
 import { vi } from "vitest";
 import type { CookieOptions } from "@supabase/ssr";
 import type { JwtPayload } from "@supabase/supabase-js";
+import { makeFakeDb } from "./fake-db";
 
 type Cookie = { name: string; value: string; options: CookieOptions };
 type CookieMethods = {
@@ -14,7 +15,8 @@ type CookieMethods = {
  * method can "refresh" or "sign in" by calling `setAll`, like the real client does.
  */
 export function makeFakeSupabase() {
-  const state: { cookies: CookieMethods | null; url: string | null; key: string | null } = { cookies: null, url: null, key: null };
+  const state: { cookies: CookieMethods | null; url: string | null; key: string | null; headers: Record<string, string> | null } = { cookies: null, url: null, key: null, headers: null };
+  const db = makeFakeDb();
   type Res = { data: unknown; error: unknown };
   const method = (res: Res) => vi.fn<(...args: unknown[]) => Promise<Res>>(async () => res);
   const auth = {
@@ -24,17 +26,18 @@ export function makeFakeSupabase() {
     exchangeCodeForSession: method({ data: {}, error: null }),
     signInWithOtp: method({ data: {}, error: null }),
   };
-  const createServerClient = vi.fn((url: string, key: string, opts: { cookies: CookieMethods }) => {
+  const createServerClient = vi.fn((url: string, key: string, opts: { cookies: CookieMethods; global?: { headers?: Record<string, string> } }) => {
     state.url = url;
     state.key = key;
     state.cookies = opts.cookies;
-    return { auth };
+    state.headers = opts.global?.headers ?? null;
+    return { auth, from: db.from, rpc: db.rpc };
   });
   /** Simulates Supabase writing auth cookies (as on sign-in or refresh). */
   const setCookies = async (cookies: Cookie[], headers: Record<string, string> = { "cache-control": "private, no-store" }) => {
     await state.cookies?.setAll?.(cookies, headers);
   };
-  return { auth, createServerClient, state, setCookies };
+  return { auth, createServerClient, state, setCookies, db };
 }
 
 export const SUPABASE_ENV = {

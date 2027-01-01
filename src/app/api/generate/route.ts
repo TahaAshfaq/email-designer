@@ -4,6 +4,7 @@ import { z } from "zod";
 import { SYSTEM_PROMPT, editMessage, userMessage } from "@/lib/ai/prompt";
 import { normalizeBrand, normalizeDoc } from "@/lib/email/defaults";
 import { requireUser } from "@/lib/auth/require";
+import { aiCapGate } from "@/lib/db/usage";
 
 export const maxDuration = 300;
 
@@ -85,6 +86,10 @@ export async function POST(req: Request) {
     if (a.kind === "file") return [{ type: "document" as const, source: { type: "url" as const, url: a.url }, title: a.name }];
     return [{ type: "image" as const, source: { type: "url" as const, url: a.url } }];
   });
+
+  // Daily cap (D-021): counted only for valid requests, and before anything is paid for.
+  const capped = await aiCapGate(req);
+  if (capped) return capped;
 
   const client = new Anthropic();
   const base = {

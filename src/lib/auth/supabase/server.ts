@@ -20,12 +20,15 @@ export interface RequestSupabase {
  * the ones Supabase wants to set, so they can go on whatever response the handler returns
  * (including redirects). Never share one across requests. Returns null when Supabase isn't configured.
  */
-export function createRequestSupabase(req: Request): RequestSupabase | null {
+export function createRequestSupabase(req: Request, opts: { accessToken?: string | null } = {}): RequestSupabase | null {
   const env = supabaseEnv();
   if (!env) return null;
   const pending = new Map<string, PendingCookie>();
   const headers: Record<string, string> = {};
   const supabase = createServerClient(env.url, env.key, {
+    // A Bearer caller (API client) has no session cookies: send its JWT with every database
+    // request so Postgres sees the same user and row-level security applies.
+    ...(opts.accessToken ? { global: { headers: { Authorization: `Bearer ${opts.accessToken}` } } } : {}),
     cookies: {
       getAll: () =>
         parseCookieHeader(req.headers.get("cookie") ?? "").map(({ name, value }) => ({ name, value: value ?? "" })),

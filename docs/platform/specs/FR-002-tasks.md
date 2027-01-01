@@ -3,10 +3,10 @@
 | Task | What | Plan (days) | My estimate | Implemented | Left | Status |
 |---|---|---|---|---|---|---|
 | A1 | Migrations `0001_account_tables.sql`, `0002_ai_usage.sql` (files only); SQL shown to Taha for approval | 0.5 | 0.5 | 0.5 | 0 | done; SQL approved unchanged (D-029) |
-| A2 | Faked database in tests; `src/lib/db/{errors,account,usage}.ts` | 0.5 | 0.5 | 0 | 0.5 | not started |
-| A3 | Daily cap in `POST /api/generate` (429 before any Anthropic call) | 0.25 | 0.25 | 0 | 0.25 | not started |
-| A4 | Projects: `src/lib/db/projects.ts`, `/api/projects` and `/api/projects/[id]` | 0.5 | 0.5 | 0 | 0.5 | not started |
-| A5 | Account routes: `/api/account`, `profile`, `brand`, `import` | 0.5 | 0.5 | 0 | 0.5 | not started |
+| A2 | Faked database in tests; `src/lib/db/{errors,account,usage}.ts` | 0.5 | 0.5 | 0.5 | 0 | done (awaiting commit) |
+| A3 | Daily cap in `POST /api/generate` (429 before any Anthropic call) | 0.25 | 0.25 | 0.25 | 0 | done (awaiting commit) |
+| A4 | Projects: `src/lib/db/projects.ts`, `/api/projects` and `/api/projects/[id]` | 0.5 | 0.5 | 0.5 | 0 | done (awaiting commit) |
+| A5 | Account routes: `/api/account`, `profile`, `brand`, `import` | 0.5 | 0.5 | 0.5 | 0 | done (awaiting commit) |
 | A6 | Editor and onboarding: load from the database, one-time import, project ids, autosave, 429 message, "Projects" link | 1.0 | 1.0 | 0 | 1.0 | not started |
 | A7 | Bare-bones `/projects` page (list, open, new, delete) | 0.25 | 0.25 | 0 | 0.25 | not started |
 | A8 | Go-live runbook (apply migrations, advisor, two-account checks), CLAUDE.md | 0.25 | 0.25 | 0 | 0.25 | not started |

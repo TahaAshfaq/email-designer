@@ -5,7 +5,7 @@
  */
 import type { Brand, EmailDoc } from "@/lib/email/schema";
 import { normalizeBrand } from "@/lib/email/defaults";
-import { LS_BRAND, LS_PROFILE, type LocalData, type LocalProfile, readLocal, writeJson } from "./local";
+import { LS_BRAND, LS_DOC, LS_NAME, LS_PROFILE, LS_PROJECT, LS_UNSAVED, type LocalData, type LocalProfile, readLocal, readText, write, writeJson } from "./local";
 
 export interface AccountProfile {
   kind: "company" | "individual" | null;
@@ -179,6 +179,50 @@ export async function createProject(name: string, doc: EmailDoc): Promise<Create
 
 export async function saveProject(id: string, name: string, doc: EmailDoc, keepalive = false): Promise<boolean> {
   return send(`/api/projects/${encodeURIComponent(id)}`, "PUT", { name, doc }, keepalive);
+}
+
+/** GET /api/projects: the caller's projects, newest first, without their emails. */
+export async function listProjects(): Promise<ProjectSummary[] | "error"> {
+  try {
+    const res = await fetch("/api/projects", { cache: "no-store" });
+    if (!res.ok) return "error";
+    const r = await res.json();
+    return Array.isArray(r?.projects) ? (r.projects as ProjectSummary[]) : "error";
+  } catch {
+    return "error";
+  }
+}
+
+/**
+ * DELETE /api/projects/[id]. A 404 counts as done (already gone). If this browser's cached email is
+ * that project, the cache goes too, so the editor doesn't show it again or save it back as new.
+ */
+export async function deleteProject(id: string): Promise<boolean> {
+  let ok = false;
+  try {
+    const res = await fetch(`/api/projects/${encodeURIComponent(id)}`, { method: "DELETE" });
+    ok = res.ok || res.status === 404;
+  } catch {
+    return false;
+  }
+  if (ok && readText(LS_PROJECT) === id) {
+    for (const k of [LS_PROJECT, LS_DOC, LS_NAME, LS_UNSAVED]) write(k, null);
+  }
+  return ok;
+}
+
+/** "edited just now", "edited 5 min ago", "edited 3 h ago", "edited 2 days ago", then a date. */
+export function editedAgo(iso: string, now = Date.now()): string {
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return "";
+  const min = Math.floor(Math.max(0, now - t) / 60_000);
+  if (min < 1) return "edited just now";
+  if (min < 60) return `edited ${min} min ago`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `edited ${h} h ago`;
+  const d = Math.floor(h / 24);
+  if (d < 7) return `edited ${d} day${d === 1 ? "" : "s"} ago`;
+  return `edited ${new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`;
 }
 
 export const docBytes = (doc: unknown) => new Blob([JSON.stringify(doc)]).size;

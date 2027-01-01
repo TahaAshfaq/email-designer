@@ -206,7 +206,9 @@ export function Studio() {
     const params = new URLSearchParams(location.search);
     const q = params.get("start");
     const wanted = params.get("project");
-    const startNew = q === "paste" || q === "prompt" || q === "templates";
+    const startKind = q === "paste" || q === "prompt" || q === "templates" ? q : null;
+    // ?start=new (the projects page's "New email") opens the chooser for a new email.
+    const startNew = !!startKind || q === "new";
     // Before this page touches the cache: what could be copied into an empty account.
     const localSnapshot = readLocal();
     let parsedBrand = DEFAULT_BRAND;
@@ -217,7 +219,7 @@ export function Studio() {
       setProjectName(localStorage.getItem(LS_NAME) ?? "");
       // ?start=paste|prompt|templates (from onboarding) begins a new email that way.
       if (startNew) {
-        setStart(q);
+        if (startKind) setStart(startKind);
         history.replaceState(null, "", "/app");
       } else if (!wanted || readText(LS_PROJECT) === wanted) {
         // The cached email shows at once; the account's copy replaces it below if they differ.

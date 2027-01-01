@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  type Account, createProject, createSaver, getProject, importPlan, isEmptyAccount, loadAccount, syncAccount,
+  type Account, createProject, createSaver, deleteProject, editedAgo, getProject, importPlan, isEmptyAccount, listProjects, loadAccount, syncAccount,
 } from "@/lib/account/client";
-import { LS_BRAND, LS_DOC, LS_NAME, LS_PROFILE, LS_PROJECT, type LocalData, readLocal } from "@/lib/account/local";
+import { LS_BRAND, LS_DOC, LS_NAME, LS_PROFILE, LS_PROJECT, LS_UNSAVED, type LocalData, readLocal } from "@/lib/account/local";
 import { DEFAULT_BRAND } from "@/lib/email/defaults";
 
 // ---------- fakes: localStorage and fetch ----------
@@ -311,5 +311,64 @@ describe("createSaver", () => {
     await vi.advanceTimersByTimeAsync(2000);
     expect(s.status).toBe("failing");
     expect(s.hasPending).toBe(true);
+  });
+});
+
+// ---------- projects page (A7) ----------
+
+describe("listProjects", () => {
+  it("returns the list as the server sends it", async () => {
+    const projects = [{ id: "b", name: "Newer", updatedAt: "2027-01-01T10:00:00Z" }, { id: "a", name: "", updatedAt: "2026-12-31T10:00:00Z" }];
+    routes["GET /api/projects"] = () => json({ projects });
+    expect(await listProjects()).toEqual(projects);
+  });
+  it("is an error on a failed response, a bad body or a network error", async () => {
+    routes["GET /api/projects"] = () => json({ error: "x" }, 503);
+    expect(await listProjects()).toBe("error");
+    routes["GET /api/projects"] = () => json({ nope: true });
+    expect(await listProjects()).toBe("error");
+    routes["GET /api/projects"] = () => { throw new TypeError("offline"); };
+    expect(await listProjects()).toBe("error");
+  });
+});
+
+describe("deleteProject", () => {
+  it("deletes and clears this browser's copy when it is that project", async () => {
+    routes["DELETE /api/projects/p1"] = () => json({ ok: true });
+    storage.setItem(LS_PROJECT, "p1"); storage.setItem(LS_DOC, "{}"); storage.setItem(LS_NAME, "Old"); storage.setItem(LS_UNSAVED, "p1");
+    expect(await deleteProject("p1")).toBe(true);
+    expect([LS_PROJECT, LS_DOC, LS_NAME, LS_UNSAVED].map((k) => storage.getItem(k))).toEqual([null, null, null, null]);
+  });
+  it("leaves the cache alone for another project", async () => {
+    routes["DELETE /api/projects/p2"] = () => json({ ok: true });
+    storage.setItem(LS_PROJECT, "p1"); storage.setItem(LS_DOC, "{}");
+    expect(await deleteProject("p2")).toBe(true);
+    expect(storage.getItem(LS_PROJECT)).toBe("p1");
+    expect(storage.getItem(LS_DOC)).toBe("{}");
+  });
+  it("treats 404 as already gone, and failures as not deleted (cache kept)", async () => {
+    routes["DELETE /api/projects/gone"] = () => json({ error: "Project not found." }, 404);
+    expect(await deleteProject("gone")).toBe(true);
+    routes["DELETE /api/projects/p1"] = () => json({ error: "x" }, 503);
+    storage.setItem(LS_PROJECT, "p1");
+    expect(await deleteProject("p1")).toBe(false);
+    expect(storage.getItem(LS_PROJECT)).toBe("p1");
+  });
+});
+
+describe("editedAgo", () => {
+  const now = Date.parse("2027-01-10T12:00:00Z");
+  const ago = (ms: number) => new Date(now - ms).toISOString();
+  it("reads like the spec", () => {
+    expect(editedAgo(ago(20_000), now)).toBe("edited just now");
+    expect(editedAgo(ago(5 * 60_000), now)).toBe("edited 5 min ago");
+    expect(editedAgo(ago(3 * 3_600_000 + 60_000), now)).toBe("edited 3 h ago");
+    expect(editedAgo(ago(26 * 3_600_000), now)).toBe("edited 1 day ago");
+    expect(editedAgo(ago(3 * 86_400_000), now)).toBe("edited 3 days ago");
+    expect(editedAgo(ago(30 * 86_400_000), now)).toMatch(/^edited .*2026/);
+  });
+  it("handles clock skew and junk", () => {
+    expect(editedAgo(new Date(now + 60_000).toISOString(), now)).toBe("edited just now");
+    expect(editedAgo("not a date", now)).toBe("");
   });
 });
